@@ -7,13 +7,22 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>DOT — coach calisthenics</title>
 <style>
-:root{--bg:#000;--card:#141414;--line:#2b2b2b;--fg:#f2f2f2;--mute:#8c8c8c;--red:#e0202a;--dot:ui-monospace,Consolas,Menlo,monospace}
+:root{--bg:#000;--card:#141414;--line:#2b2b2b;--fg:#f2f2f2;--mute:#8c8c8c;--red:#e0202a;--on:#fff;--grid:radial-gradient(#1c1c1c 1px,transparent 1px) 0 0/16px 16px;--fade:linear-gradient(transparent,transparent);--dot:ui-monospace,Consolas,Menlo,monospace}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
-body{background:var(--bg) radial-gradient(#1c1c1c 1px,transparent 1px) 0 0/16px 16px;color:var(--fg);font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;min-height:100vh}
+html{background:var(--bg)}
+body,main,.over{background:var(--fade),var(--grid) var(--bg)}
+html.plain{--grid:linear-gradient(transparent,transparent)}
+/* nell'app installata la barra di stato e' del sistema e resta nera: i puntini ci arrivano sfumando, senza taglio netto */
+@media (display-mode:standalone){:root{--fade:linear-gradient(#000,transparent 34px) no-repeat}}
+/* bordi dello schermo: iOS sfoca la pagina dove non trova un elemento fisso a tinta piena.
+   Queste due strisce dichiarano il nero senza disegnare nulla (background-clip:text) */
+.edge{position:fixed;left:0;right:0;height:12px;z-index:20;pointer-events:none;background-color:#000;-webkit-background-clip:text;background-clip:text}
+.edge.t{top:0}.edge.b{bottom:0}
+body{color:var(--fg);font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;min-height:100vh}
 main,.over{max-width:430px;margin:0 auto;padding:calc(62px + env(safe-area-inset-top)) 16px 100px}
 h1{font:900 44px/1 var(--dot);letter-spacing:2px}
 h2{font:900 26px/1.15 var(--dot);text-transform:uppercase}
@@ -27,7 +36,7 @@ h2{font:900 26px/1.15 var(--dot);text-transform:uppercase}
 .big{font:900 52px/1 var(--dot)}
 button{font:700 13px ui-monospace,Consolas,Menlo,monospace;text-transform:uppercase;letter-spacing:1px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:14px 18px;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-.primary{background:var(--red);border-color:var(--red);width:100%;margin-top:14px}
+.primary{background:var(--red);border-color:var(--red);color:var(--on);width:100%;margin-top:14px}
 .ghost{width:100%;margin-top:10px;background:none}
 ul{list-style:none}
 li.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px dotted var(--line)}
@@ -39,7 +48,7 @@ li.row:last-child{border:0}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:4px;background:#101010;border:1px solid var(--line);border-radius:99px;padding:5px}
 nav button{border:0;padding:11px 10px;background:none;color:var(--mute);font-size:11px}
 nav button[aria-current=true]{background:var(--fg);color:#000}
-.over{position:fixed;inset:0;margin:auto;background:var(--bg);overflow:auto;z-index:5;padding-bottom:30px}
+.over{position:fixed;inset:0;margin:auto;overflow:auto;z-index:5;padding-bottom:30px}
 .step{display:flex;align-items:center;justify-content:center;gap:22px;margin:16px 0}
 .step button{width:58px;height:58px;padding:0;font-size:24px}
 .step b{font:900 72px/1 var(--dot);min-width:110px;text-align:center}
@@ -108,7 +117,7 @@ summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;list-
 .ladder li:last-child:before{display:none}
 .num{position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute)}
 .done .num{background:var(--fg);border-color:var(--fg);color:#000}
-.now .num{background:var(--red);border-color:var(--red);color:#fff}
+.now .num{background:var(--red);border-color:var(--red);color:var(--on)}
 .stepbtn{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;text-transform:none;letter-spacing:0;border-radius:18px;padding:10px 14px}
 .stepbtn b,.stepbtn small{display:block}
 .stepbtn small{font-weight:400;color:var(--mute)}
@@ -118,9 +127,22 @@ summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;list-
 .logbox{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .logbox button{flex:none}.logbox .pm{width:52px;height:52px;padding:0;font-size:22px}.logbox .save{flex:1 0 100%}.logbox input{text-align:center;font-size:20px;-moz-appearance:textfield;appearance:textfield}.logbox input::-webkit-inner-spin-button{-webkit-appearance:none}
 .badge{text-align:center;padding:16px 10px}
-.badge .medal{width:72px;height:72px;margin:0 auto 10px;border-radius:50%;border:4px dotted var(--line);display:flex;align-items:center;justify-content:center;font:900 26px var(--dot);color:var(--mute)}
-.badge.got .medal{border-color:var(--red);color:var(--fg)}
-.badge p{font-size:11px;color:var(--mute);margin-top:4px}
+button.badge{border-radius:26px;text-transform:none;letter-spacing:0;font:14px/1.4 var(--dot);display:flex;flex-direction:column;align-items:center}
+.badge .medal{width:min(118px,100%);margin-bottom:10px;display:block}.badge.got .medal{filter:drop-shadow(0 8px 10px #000c)}
+.badge>span:not(.medal){font-size:11px;color:var(--mute);margin-top:4px}
+.badge:not(.got) b{color:var(--mute)}
+.medal svg,.side svg,.slab{display:block;width:100%}
+/* riflesso che attraversa il metallo */
+.glint{mix-blend-mode:overlay;transform:translateX(-60px)}
+.badge .glint{animation:glint 6s var(--wait,0s) ease-in-out infinite}
+@keyframes glint{0%,55%{transform:translateX(-60px)}85%,100%{transform:translateX(190px)}}
+.noshine .glint{display:none}
+.stage{height:330px;display:flex;align-items:center;justify-content:center;perspective:900px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.coin{position:relative;width:250px;height:250px;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform}
+.coin>*{position:absolute;inset:0}
+.side{backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(5.6px)}.side.rev{transform:rotateY(180deg) translateZ(5.6px)}
+.coin .glint{transform:translateX(var(--gx,20px))}
+.new-badge{margin-top:14px}
 .gear{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
 #info{z-index:6}
 .info{flex:none;width:28px;height:28px;padding:0;border-radius:50%;font:700 14px ui-monospace,Consolas,Menlo,monospace;text-transform:none;letter-spacing:0;color:var(--mute);background:none;vertical-align:middle}
@@ -136,12 +158,12 @@ h2 .info{margin-left:8px}
 .views{margin:10px 0 0}.views button{padding:9px}
 #coach{z-index:8}
 #buddy{position:fixed;z-index:7;top:calc(10px + env(safe-area-inset-top));left:calc(50% - 21px);width:42px;height:42px;padding:0;border:0;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;gap:7px;animation:float 3.2s ease-in-out infinite}
-#buddy:before{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px dotted #e0202a77;animation:spin 14s linear infinite}
-#buddy i{width:6px;height:9px;border-radius:50%;background:#fff;animation:blink 4s infinite;translate:var(--ex,0px) var(--ey,0px);transition:translate .55s cubic-bezier(.45,0,.25,1)}
+#buddy:before{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px dotted var(--red);opacity:.5;animation:spin 14s linear infinite}
+#buddy i{width:6px;height:9px;border-radius:50%;background:var(--on);animation:blink 4s infinite;translate:var(--ex,0px) var(--ey,0px);transition:translate .55s cubic-bezier(.45,0,.25,1)}
 #buddy:active{transform:scale(.9)}
 /* occhi: si guardano intorno, seguono il tocco, ridono quando esulta */
 #buddy.yay{animation:cheer 1.6s cubic-bezier(.3,.7,.4,1)}
-#buddy.yay i{animation:none;width:10px;height:6px;border-radius:10px 10px 0 0;background:none;border:3px solid #fff;border-bottom:0}
+#buddy.yay i{animation:none;width:10px;height:6px;border-radius:10px 10px 0 0;background:none;border:3px solid var(--on);border-bottom:0}
 @keyframes cheer{0%{translate:0;scale:1}12%{translate:0 4px;scale:1.15 .85}30%{translate:0 -2px;scale:1.45;rotate:-14deg}48%{scale:1.3;rotate:14deg}64%{scale:1.4;rotate:-8deg}80%{translate:0 4px;scale:1.1 .92;rotate:0deg}100%{translate:0;scale:1}}
 .spark{position:fixed;z-index:9;width:7px;height:7px;margin:-3px;border-radius:50%;pointer-events:none}
 @keyframes float{50%{translate:0 3px}}
@@ -176,6 +198,21 @@ button:active{scale:.95}
 @keyframes rise{from{opacity:0;translate:0 16px}}
 @keyframes zoom{from{opacity:0;scale:.6}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+html.calm *,html.calm *:before{animation:none!important;transition:none!important}
+/* in alto: versione a sinistra, impostazioni a destra */
+#ver,#tune{position:fixed;z-index:1;top:calc(10px + env(safe-area-inset-top))}
+#ver{left:max(16px,calc(50% - 199px));margin-top:7px;padding:5px 11px;font-size:11px;letter-spacing:0;text-transform:none;color:var(--mute)}
+#ver.new{color:var(--on);background:var(--red);border-color:var(--red)}
+#tune{right:max(16px,calc(50% - 199px));width:42px;height:42px;padding:0;display:flex;align-items:center;justify-content:center}
+#tune svg{width:20px;height:20px}
+.sw{flex:none;width:52px;height:32px;padding:0;position:relative;background:#2b2b2b}
+.sw:after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#8c8c8c;transition:translate .25s var(--ease),background-color .25s}
+.sw[aria-checked=true]{background:var(--red);border-color:var(--red)}.sw[aria-checked=true]:after{translate:20px 0;background:var(--on)}
+.set>span small{display:block;color:var(--mute);font-size:12px}
+.swatches{display:grid;grid-template-columns:repeat(7,38px);justify-content:space-between;max-width:420px;margin-top:14px}
+.swatches button{width:38px;height:38px;padding:0;border:0;background:var(--c)}
+.swatches button[aria-pressed=true]{background:var(--c);box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--fg)}
+#settings .card{margin-bottom:10px}
 .srow{display:flex;align-items:center;gap:8px;padding:8px 0}
 .srow input,.srow select{font:16px ui-monospace,Consolas,Menlo,monospace;padding:10px 12px;color:var(--fg);background:#1f1f1f;border:1px solid var(--line);border-radius:99px}
 .srow input{flex:0 0 76px;text-align:center;-moz-appearance:textfield;appearance:textfield}.srow input::-webkit-inner-spin-button{-webkit-appearance:none}
@@ -193,7 +230,8 @@ button:active{scale:.95}
   body{font-size:15px}
   main{max-width:1040px;padding:calc(84px + env(safe-area-inset-top)) 32px 120px}
   /* il pallino sta più in basso, fuori dalla sfumatura che iPadOS mette in cima */
-  #buddy{top:calc(30px + env(safe-area-inset-top))}
+  #buddy,#ver,#tune{top:calc(30px + env(safe-area-inset-top))}
+  #ver{left:max(32px,calc(50% - 488px))}#tune{right:max(32px,calc(50% - 488px))}
   .over{max-width:none;padding:calc(84px + env(safe-area-inset-top)) max(32px,calc(50% - 300px)) 40px}
   #oggi .grid{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:14px;align-items:start}
   #oggi .grid>:first-child{grid-column:1;grid-row:1/span 2}
@@ -308,6 +346,9 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
   <button data-tab="oggi" aria-current="true">Oggi</button><button data-tab="zone">Zone</button><button data-tab="skill">Skill</button><button data-tab="dati">Dati</button>
 </nav>
 
+<div class="edge t" aria-hidden="true"></div><div class="edge b" aria-hidden="true"></div>
+<button id="ver"></button>
+<button id="tune" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg></button>
 <button id="buddy" aria-label="Apri il coach"><i></i><i></i></button>
   <div class="over" id="coach" hidden>
     <div class="head"><h2>Coach</h2><button id="cclose">Chiudi</button></div>
@@ -324,8 +365,26 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 <div class="over" id="workout" hidden></div>
 <div class="over" id="info" hidden></div>
 <div class="over" id="edit" hidden></div>
+<div class="over" id="settings" hidden></div>
+<div class="over" id="medal" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="metals"></defs></svg>
 
 <script>
+/* versione: deve essere lo stesso numero di CACHE in sw.js */
+const VERSION=16;
+/* ---- impostazioni, solo su questo dispositivo ---- */
+/* colore, testo leggibile sopra */
+const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
+const METAL_SETS=[['misti','Ognuno il suo'],['oro','Oro'],['argento','Argento'],['bronzo','Bronzo'],['nero','Nero'],['tinta','Colore dell’app']];
+const RESTS=[[.75,'Breve'],[1,'Normale'],[1.25,'Lungo']];
+const SKEY='dot-settings',DEFAULTS={accent:'rosso',metal:'misti',badges:true,shine:true,motion:true,party:true,sound:true,warm:true,rest:1,version:true,grid:true};
+let S={...DEFAULTS};
+try{const s=JSON.parse(localStorage.getItem(SKEY))||{};for(const k in DEFAULTS)if(typeof s[k]===typeof DEFAULTS[k])S[k]=s[k]}catch{}
+if(!Object.hasOwn(ACCENTS,S.accent))S.accent='rosso';
+if(!METAL_SETS.some(m=>m[0]===S.metal))S.metal='misti';
+if(!RESTS.some(r=>r[0]===S.rest))S.rest=1;
+const calm=()=>!S.motion||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const restOf=e=>Math.round(e.rest*S.rest/5)*5;
 const PLAN=[
   {name:'Piegamenti classici',sets:3,min:8,max:12,rest:90,tip:'Corpo in linea, gomiti a circa 45° dal busto.'},
   {name:'Pike push-up',sets:3,min:5,max:10,rest:90,tip:'Fianchi alti, scendi con la testa davanti alle mani.'},
@@ -360,7 +419,7 @@ function refresh(){
   drawAdapt();$('#start').disabled=!plan.length;$('#start').textContent=plan.length?'Start':'Oggi riposa';
   $('#planname').textContent=PROGRAM.find(p=>p.id===id).name;
   $('#planlabel').textContent=chosen?'Allenamento scelto da te':history_.some(h=>h.plan&&!h.part&&day(h.date)===day(Date.now()))?'Prossimo allenamento':'Allenamento di oggi';
-  $('#meta').textContent=`${plan.length} esercizi · circa ${plan.length*6+3} min`;
+  $('#meta').textContent=`${plan.length} esercizi · circa ${plan.length*6+(S.warm?3:0)} min`;
   $('#days').replaceChildren(...PROGRAM.map(p=>{const b=el('button','',p.short);b.setAttribute('aria-pressed',p.id===id);b.onclick=()=>{chosen=p.id;refresh()};return b}));
   $('#plan').replaceChildren(...plan.map(exRow));
   drawResume();
@@ -393,7 +452,7 @@ let records={best:{},days:[],at:{},gone:{}};
 try{records=Object.assign(records,JSON.parse(localStorage.getItem(RKEY)))}catch{}
 /* il record viene dal valore segnato a mano o dalle serie registrate */
 const best=n=>Math.max(records.best[n]||0,...history_.flatMap(h=>h.sets).filter(s=>s.name===n).map(s=>s.reps));
-const reached=steps=>{let k=0;steps.forEach((s,i)=>{if(best(s[0])>=s[1])k=i+1});return k};
+const reached=(steps,top=best)=>{let k=0;steps.forEach((s,i)=>{if(top(s[0])>=s[1])k=i+1});return k};
 const day=t=>new Date(t).toDateString();
 const activeDays=()=>new Set([...history_.map(h=>h.date),...records.days].map(day));
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -460,19 +519,125 @@ function drawPaths(){
   }));
 }
 
+/* ---- badge: medaglie di metallo disegnate in SVG ---- */
+/* sym: numero inciso, posa dell'omino o disegno; metal: [bordo, smalto] */
+function badges(h=history_,r=records){
+  const m={},top=n=>Math.max(r.best[n]||0,m[n]||0);h.forEach(x=>x.sets.forEach(s=>{m[s.name]=Math.max(m[s.name]||0,s.reps)}));
+  const n=h.length,sets=h.reduce((a,x)=>a+x.sets.length,0),steps=paths().reduce((a,p)=>a+reached(p[1],top),0),weeks={};
+  new Set([...h.map(x=>x.date),...r.days].map(day)).forEach(d=>{const k=monday(d).toDateString();weeks[k]=(weeks[k]||0)+1});
+  const week=Math.max(0,...Object.values(weeks));
+  return [
+    {id:'primo',sym:{text:'1'},shape:'raggi',metal:['oro','rosso'],name:'Primo passo',desc:'Finisci un allenamento',v:n,goal:1},
+    {id:'costante',sym:{text:'3×'},shape:'esagono',metal:['argento','blu'],name:'Costante',desc:'3 giorni in una settimana',v:week,goal:3},
+    {id:'settimana',sym:{text:'7'},shape:'ottagono',metal:['oro','viola'],name:'Settimana piena',desc:'Tutti i giorni',v:week,goal:7},
+    {id:'dieci',sym:{text:'10'},shape:'raggi',metal:['bronzo','bronzo'],name:'Dieci',desc:'10 sessioni',v:n,goal:10},
+    {id:'cinquanta',sym:{text:'50'},shape:'raggi',metal:['argento','argento'],name:'Cinquanta',desc:'50 sessioni',v:n,goal:50},
+    {id:'centurione',sym:{text:'100'},shape:'scudo',metal:['oro','oro'],name:'Centurione',desc:'100 serie',v:sets,goal:100},
+    {id:'scalatore',sym:{path:'M36 80H50V67H63V54H76V41H86'},shape:'esagono',metal:['argento','verde'],name:'Scalatore',desc:'5 passi superati',v:steps,goal:5},
+    {id:'atleta',sym:{path:'M38 58L60 38L82 58M38 80L60 60L82 80'},shape:'stella',metal:['oro','nero'],name:'Atleta',desc:'15 passi superati',v:steps,goal:15},
+    {id:'pistol',sym:{pose:'pistol'},skill:'Pistol squat',shape:'tondo',metal:['oro','blu'],name:'Primo pistol',desc:'Un pistol squat completo',v:top('Pistol squat'),goal:1},
+    {id:'verticale',sym:{path:'M46 89L52 68H68L74 89M60 68V49M60 49L46 29M60 49L74 29',head:[60,80,5.5]},skill:'Verticale libera',shape:'ottagono',metal:['argento','viola'],name:'A testa in giù',desc:'Verticale libera 5 s',v:top('Verticale libera'),goal:5},
+    {id:'lsit',sym:{pose:'lsit'},skill:'L-sit',shape:'tondo',metal:['bronzo','rosso'],name:'L-sit',desc:'L-sit 10 s',v:top('L-sit'),goal:10},
+    {id:'planche',sym:{pose:'planche'},skill:'Planche raccolta',shape:'stella',metal:['oro','rosa'],name:'Planche',desc:'Planche raccolta 5 s',v:top('Planche raccolta'),goal:5}];
+}
+const isGot=b=>b.v>=b.goal;
+/* quando e' stato sbloccato: il primo allenamento con cui l'obiettivo risulta raggiunto */
+function gotDate(id){
+  const ok=i=>isGot(badges(history_.slice(0,i),{best:{},days:[]}).find(b=>b.id===id));
+  let lo=1,hi=history_.length;
+  if(!hi||!ok(hi)){const b=badges().find(x=>x.id===id);return b.skill?records.at[b.skill]||0:0}
+  while(lo<hi){const mid=(lo+hi)>>1;ok(mid)?hi=mid:lo=mid+1}
+  return history_[lo-1].date;
+}
+
+/* metalli: [luce, tono, ombra, fondo] */
+const METALS={oro:['#fff4bf','#f0c23c','#a06a0c','#4a2f04'],argento:['#ffffff','#c6cdd6','#78828d','#343b43'],bronzo:['#ffdcba','#d4864a','#84451a','#3f1e08'],
+  rosso:['#ffc9c4','#ee3a35','#8b0d13','#3d0407'],blu:['#cfe9ff','#3a95ee','#114c94','#072144'],viola:['#e8d3ff','#9b60f2','#50229b','#260d4f'],
+  verde:['#ccffdc','#38c472','#0f7239','#053519'],rosa:['#ffd6e6','#ff77ab','#a92c60','#50102d'],nero:['#aab0b8','#4a4f57','#1d2024','#08090a'],spento:['#5a5a5a','#333','#1e1e1e','#111']};
+const mix=(hex,to,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-k)+to*k).toString(16).padStart(2,'0')).join('');
+function drawMetals(){
+  const c=ACCENTS[S.accent][0];METALS.tinta=[mix(c,255,.75),c,mix(c,0,.45),mix(c,0,.78)];
+  const g=stops=>stops.map(([o,col])=>`<stop offset="${o}" stop-color="${col}"/>`).join('');
+  $('#metals').innerHTML=Object.entries(METALS).map(([k,[a,b,d,e]])=>
+    `<linearGradient id="rim-${k}" x1="0" y1="0" x2="1" y2="1">${g([[0,a],[.18,b],[.36,d],[.48,a],[.6,b],[.8,e],[.92,d],[1,b]])}</linearGradient>
+     <linearGradient id="bevel-${k}" x1="1" y1="1" x2="0" y2="0">${g([[0,a],[.3,b],[.6,d],[1,e]])}</linearGradient>
+     <radialGradient id="face-${k}" cx=".36" cy=".24" r=".95">${g([[0,mix6(a,b)],[.28,b],[.68,d],[1,e]])}</radialGradient>
+     <radialGradient id="deep-${k}" cx=".36" cy=".24" r=".95">${g([[0,b],[.3,mix6(b,d)],[.62,d],[1,e]])}</radialGradient>
+     <linearGradient id="sym-${k}" gradientUnits="userSpaceOnUse" x1="60" y1="30" x2="60" y2="90">${g([[0,a],[.42,mix6(a,b)],[.5,b],[.56,d],[.62,b],[1,a]])}</linearGradient>`).join('')+
+    `<linearGradient id="glint"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+}
+/* via di mezzo fra due tinte */
+function mix6(a,b){const p=h=>{h=h.length===4?'#'+[...h.slice(1)].map(x=>x+x).join(''):h;return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))},[x,y]=[p(a),p(b)];return '#'+x.map((v,i)=>Math.round((v+y[i])/2).toString(16).padStart(2,'0')).join('')}
+/* contorni: il raggio in funzione dell'angolo */
+const convex=pts=>{ /* raggio di un poligono convesso, punti in senso orario attorno al centro */
+  const edges=pts.map(([x,y],i)=>{const [u,v]=pts[(i+1)%pts.length],nx=v-y,ny=x-u,l=Math.hypot(nx,ny);return [nx/l,ny/l,(x*nx+y*ny)/l]});
+  return t=>{const x=Math.sin(t),y=-Math.cos(t);return Math.min(...edges.map(([a,b,d])=>{const q=a*x+b*y;return q>1e-6?d/q:9}))}};
+const poly=(n,k)=>{const f=convex(Array.from({length:n},(_,i)=>{const t=(i+.5)*2*Math.PI/n;return [Math.sin(t),-Math.cos(t)]}));return t=>Math.min(k,f(t))};
+const SHAPES={tondo:()=>1,raggi:t=>.965+.035*Math.cos(t*20),esagono:poly(6,.965),ottagono:poly(8,.985),stella:t=>.93+.07*Math.cos(t*10),
+  scudo:convex([[0,-.98],[.72,-.84],[.88,-.7],[.9,0],[.8,.36],[.52,.72],[0,1.04],[-.52,.72],[-.8,.36],[-.9,0],[-.88,-.7],[-.72,-.84]])};
+function outline(shape,r){let d='';for(let i=0;i<180;i++){const t=i/180*2*Math.PI,q=r*SHAPES[shape](t);d+=(i?'L':'M')+(60+q*Math.sin(t)).toFixed(2)+' '+(60-q*Math.cos(t)).toFixed(2)}return d+'Z'}
+function symbolShape(s){
+  if(s.text)return `<text x="60" y="${s.text.length>2?70:s.text.length>1?73:76}" text-anchor="middle" style="font:900 ${s.text.length>2?29:s.text.length>1?38:46}px var(--dot);letter-spacing:-1px" stroke="none">${s.text}</text>`;
+  if(s.path)return `<path d="${s.path}" fill="none" stroke-width="${s.head?5.5:7}"/>`+(s.head?`<circle cx="${s.head[0]}" cy="${s.head[1]}" r="${s.head[2]}" stroke="none"/>`:'');
+  /* l'omino degli esercizi, ingrandito e centrato */
+  const p=POSES[s.pose].at(-1),pts=[];for(let i=0;i<p.length;i+=2)pts.push([p[i],p[i+1]]);
+  const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),x0=Math.min(...xs)-8,x1=Math.max(...xs)+8,y0=Math.min(...ys)-8,y1=Math.max(...ys)+4,k=Math.min(66/(x1-x0),58/(y1-y0));
+  const P=i=>(60+(pts[i][0]-(x0+x1)/2)*k).toFixed(1)+' '+(60+(pts[i][1]-(y0+y1)/2)*k).toFixed(1),L=a=>'M'+a.map(P).join('L'),[hx,hy]=P(0).split(' ');
+  return `<path d="${L([1,2])}${L([2,5,6])}${L([1,3,4])}${pts.length>7?L([1,7,8])+L([2,9,10]):''}" fill="none" stroke-width="5.5"/><circle cx="${hx}" cy="${hy}" r="${(8.5*k).toFixed(1)}" stroke="none"/>`;
+}
+let medalId=0;
+const metalOf=b=>!isGot(b)?['spento','spento']:S.metal==='misti'?b.metal:S.metal==='nero'?['argento','nero']:S.metal==='tinta'?['argento','tinta']:[S.metal,S.metal];
+/* faccia davanti, oppure il retro inciso se c'e' back */
+function medalSvg(b,back){
+  const [rim,face]=metalOf(b),id='md'+(++medalId),f=back?rim:face,[a,,d,e]=METALS[rim],inner=outline(b.shape,back?47:44);
+  const wedges=Array.from({length:36},(_,i)=>{const t=i*Math.PI/18,u=t+Math.PI/36;return `M60 60L${(60+64*Math.sin(t)).toFixed(1)} ${(60-64*Math.cos(t)).toFixed(1)}L${(60+64*Math.sin(u)).toFixed(1)} ${(60-64*Math.cos(u)).toFixed(1)}Z`}).join('');
+  const rings=Array.from({length:back?14:5},(_,i)=>`<circle cx="60" cy="60" r="${back?4+i*3.3:20+i*6}"/>`).join('');
+  const cut=c=>`<g fill="${c}" stroke="${c}" stroke-linecap="round" stroke-linejoin="round">`;
+  const s=back?back.map((t,i)=>`<text x="60" y="${60-(back.length-1)*6.5+i*13+4}" text-anchor="middle" style="font:900 ${i===back.length-1?8:9.5}px var(--dot)">${t}</text>`).join(''):symbolShape(b.sym);
+  const locked=!isGot(b),pct=Math.min(100,b.v/b.goal*100);
+  return `<svg viewBox="-6 -6 132 132" aria-hidden="true"><defs><clipPath id="${id}i"><path d="${inner}"/></clipPath><clipPath id="${id}o"><path d="${outline(b.shape,56)}"/></clipPath></defs>
+    ${locked&&!back?`<circle cx="60" cy="60" r="62.5" fill="none" stroke="#2b2b2b" stroke-width="3"/>${pct?`<circle cx="60" cy="60" r="62.5" fill="none" stroke="var(--red)" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 60 60)"/>`:''}`:''}
+    <path d="${outline(b.shape,56)}" fill="url(#rim-${rim})"/><path d="${outline(b.shape,54.6)}" fill="none" stroke="${a}" stroke-opacity=".55" stroke-width=".8"/>
+    <path d="${outline(b.shape,back?49:47.5)}" fill="url(#bevel-${rim})"/><path d="${inner}" fill="url(#${f===rim&&!back?'deep':'face'}-${f})"/>
+    <g clip-path="url(#${id}i)"><path d="${wedges}" fill="#fff" fill-opacity="${locked?.02:.07}"/><g fill="none" stroke="#000" stroke-opacity=".16" stroke-width=".7">${rings}</g>
+      <ellipse cx="46" cy="22" rx="46" ry="26" fill="#fff" fill-opacity="${locked?.03:.16}"/></g>
+    <path d="${inner}" fill="none" stroke="${e}" stroke-opacity=".7" stroke-width="1.2"/>
+    ${back?`${cut(a)}<g transform="translate(0 .7)" opacity=".7">${s}</g></g>${cut(e)}${s}</g>`:`<g transform="translate(0 2)" opacity=".75">${cut(METALS[f][3])}${s}</g></g><g transform="translate(0 -.8)">${cut(a)}${s}</g></g>${cut(`url(#sym-${rim})`)}${s}</g>`}
+    ${locked?'':`<g clip-path="url(#${id}o)"><g class="glint"><rect x="-16" y="-30" width="30" height="190" fill="url(#glint)" transform="rotate(24 60 60)"/></g></g>`}</svg>`;
+}
+const progress=b=>isGot(b)?'Sbloccato':`${b.v}/${b.goal}`;
+function badgeCard(b,i=0){
+  const c=el('button','card badge'+(isGot(b)?' got':'')),m=el('span','medal');m.innerHTML=medalSvg(b);m.style.setProperty('--wait',(i%5)*.7+'s');
+  c.append(m,el('b','',b.name),el('span','',b.desc),el('span','',progress(b)));c.onclick=()=>openMedal(b.id);return c;
+}
 function drawBadges(){
-  const n=history_.length,sets=history_.reduce((a,h)=>a+h.sets.length,0),steps=paths().reduce((a,p)=>a+reached(p[1]),0);
-  const weeks={};[...activeDays()].forEach(d=>{const x=new Date(d);x.setDate(x.getDate()-(x.getDay()+6)%7);weeks[x.toDateString()]=(weeks[x.toDateString()]||0)+1});
-  const B=[['1°','Primo passo','Finisci un allenamento',n,1],['3x','Costante','3 giorni in una settimana',Math.max(0,...Object.values(weeks)),3],
-    ['7/7','Settimana piena','Tutti i giorni',Math.max(0,...Object.values(weeks)),7],['10','Dieci','10 sessioni',n,10],['50','Cinquanta','50 sessioni',n,50],
-    ['100','Centurione','100 serie',sets,100],['↑5','Scalatore','5 passi superati',steps,5],['↑15','Atleta','15 passi superati',steps,15],
-    ['PS','Primo pistol','Un pistol squat completo',best('Pistol squat'),1],['VT','A testa in giù','Verticale libera 5 s',best('Verticale libera'),5],
-    ['LS','L-sit','L-sit 10 s',best('L-sit'),10],['PL','Planche','Planche raccolta 5 s',best('Planche raccolta'),5]];
-  $('#badges').replaceChildren(...B.map(([ic,name,desc,v,goal])=>{
-    const c=el('div','card badge'+(v>=goal?' got':''));
-    c.append(el('div','medal',ic),el('b','',name),el('p','',desc),el('p','',v>=goal?'Sbloccato':`${v}/${goal}`));return c;
-  }));
-  $('#lvl').textContent=B.filter(b=>b[3]>=b[4]).length+'/'+B.length+' badge';
+  const B=badges();
+  $('#badges').replaceChildren(...B.map(badgeCard));
+  $('#lvl').textContent=B.filter(isGot).length+'/'+B.length+' badge';
+}
+/* medaglia in grande: si gira col dito e sul retro c'e' la data */
+let stopMedal=()=>{};
+function openMedal(id){
+  const b=badges().find(x=>x.id===id),o=$('#medal'),got=isGot(b),date=got?gotDate(id):0,when=date?new Date(date).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
+  const back=[...b.name.toUpperCase().split(' ').reduce((l,x)=>{const k=l.length-1;k>=0&&(l[k]+' '+x).length<=11?l[k]+=' '+x:l.push(x);return l},[]),got?(date?new Date(date).toLocaleDateString('it-IT'):'DOT'):'DA SBLOCCARE'];
+  const rim=METALS[metalOf(b)[0]],edge=Array.from({length:11},(_,i)=>`<svg class="slab" viewBox="-6 -6 132 132" style="transform:translateZ(${i-5}px)"><path d="${outline(b.shape,56)}" fill="${rim[i%2?1:2]}"/></svg>`).join('');
+  stopMedal();
+  o.innerHTML=`<div class="head"><span class="label">Badge</span><button id="mclose">Chiudi</button></div><div class="stage"><div class="coin">${edge}<div class="side">${medalSvg(b)}</div><div class="side rev">${medalSvg(b,back)}</div></div></div>
+    <h2 style="text-align:center"></h2><p id="mdesc" style="text-align:center"></p><p class="label${got?' red':''}" id="mstate" style="text-align:center;margin-top:8px"></p>${got?'':`<div class="meter"><i style="width:${Math.min(100,b.v/b.goal*100)}%"></i></div>`}<p class="hint" style="text-align:center;margin-top:14px">Trascina per girarla, tocca per vedere il retro.</p>`;
+  o.querySelector('h2').textContent=b.name;$('#mdesc').textContent=b.desc;$('#mstate').textContent=got?'Sbloccato'+(when?' il '+when:''):`${b.v} su ${b.goal}`;
+  const stage=o.querySelector('.stage'),coin=o.querySelector('.coin');
+  let a=calm()?0:-540,v=0,goal=0,tilt=0,raf=0,drag=null;const t0=performance.now();
+  const paint=t=>{
+    const sway=calm()||drag?0:Math.sin((t-t0)/1100)*9;
+    if(!drag){if(calm()){a=goal;tilt=0}else{v=(v+(goal+sway-a)*.012)*.9;a+=v;tilt*=.92}}
+    coin.style.transform=`rotateX(${tilt.toFixed(2)}deg) rotateY(${a.toFixed(2)}deg)`;coin.style.setProperty('--gx',(Math.sin((a+18)*Math.PI/180)*150+20).toFixed(1)+'px');
+    raf=requestAnimationFrame(paint)};
+  stage.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,a,moved:0,last:e.clientX};v=0;stage.setPointerCapture(e.pointerId)};
+  stage.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;drag.moved=Math.max(drag.moved,Math.hypot(dx,e.clientY-drag.y));v=(e.clientX-drag.last)*.7;drag.last=e.clientX;a=drag.a+dx*.7;tilt=Math.max(-28,Math.min(28,(drag.y-e.clientY)*.25))};
+  stage.onpointerup=stage.onpointercancel=()=>{if(!drag)return;goal=drag.moved<6?goal+180:Math.round((a+v*10)/180)*180;drag=null};
+  raf=requestAnimationFrame(paint);stopMedal=()=>cancelAnimationFrame(raf);
+  $('#mclose').onclick=()=>{stopMedal();o.hidden=true};
+  o.hidden=false;o.scrollTop=0;
 }
 
 function extra(){
@@ -562,7 +727,7 @@ function drawTrend(names){
     <path d="M${pts.map((p,i)=>x(i)+' '+y(p.v)).join(' L')}" fill="none" stroke="#f2f2f2" stroke-width="2" stroke-linejoin="round"/>
     ${pts.map((p,i)=>`<circle class="pt" cx="${x(i)}" cy="${y(p.v)}" r="5" stroke="#141414" stroke-width="2"/>`).join('')}
     ${pts.map((p,i)=>`<circle data-i="${i}" cx="${x(i)}" cy="${y(p.v)}" r="14" fill="transparent" tabindex="0" role="button" aria-label="${short(p.date)}: ${amount(p.v,u)}"/>`).join('')}</svg>`;
-  const show=i=>{read.textContent=`${short(pts[i].date)}: ${amount(pts[i].v,u)}`;plot.querySelectorAll('.pt').forEach((c,j)=>c.setAttribute('fill',i===j?'#e0202a':'#f2f2f2'))};
+  const show=i=>{read.textContent=`${short(pts[i].date)}: ${amount(pts[i].v,u)}`;plot.querySelectorAll('.pt').forEach((c,j)=>c.setAttribute('fill',i===j?'var(--red)':'#f2f2f2'))};
   plot.querySelectorAll('[data-i]').forEach(c=>c.onclick=c.onmouseenter=c.onfocus=()=>show(+c.dataset.i));
   const ax=el('div','axis');ax.append(el('span','',short(pts[0].date)),el('span','',pts.length>1?short(pts[pts.length-1].date):''));
   root.replaceChildren(sel,read,plot,ax);show(pts.length-1);
@@ -772,7 +937,7 @@ document.querySelectorAll('#zone [data-z]').forEach(el=>el.onclick=()=>toggle(el
 function toggle(z){
   picked.has(z)?picked.delete(z):picked.add(z);
   document.querySelectorAll('#muscles button').forEach(b=>b.setAttribute('aria-pressed',picked.has(b.dataset.z)));
-  document.querySelectorAll('#body g[data-z]').forEach(g=>g.setAttribute('fill',picked.has(g.dataset.z)?'#e0202a':'#8a8a8a'));
+  document.querySelectorAll('#body g[data-z]').forEach(g=>g.setAttribute('fill',picked.has(g.dataset.z)?'var(--red)':'#8a8a8a'));
   buildCustom();
 }
 function buildCustom(){
@@ -812,7 +977,7 @@ function begin(list,plan){
 function goals(){
   stopWork();
   box.innerHTML=head('Obiettivo')+`<h2>Quanto vuoi fare?</h2><p class="label">DOT propone, tu puoi cambiare. Il numero vale per ogni serie.</p><div id="goals"></div><button class="primary" id="go">Conferma e parti</button>`;
-  $('#quit').onclick=quit;$('#go').onclick=()=>warmup(warmList());
+  $('#quit').onclick=quit;$('#go').onclick=()=>S.warm?warmup(warmList()):countdown();
   const card=(e,i)=>{
     const c=el('div','card goal'),why=el('small','',e.why),row_=el('div','step'),less=el('button','','−'),num=el('b','',e.goal),more=el('button','','+');
     const title=el('b','',e.name),info=el('small','',`${e.sets} serie · ${e.unit?'secondi':'ripetizioni'}`);
@@ -882,14 +1047,14 @@ function showSet(made){
   box.querySelectorAll('.effort button').forEach(b=>b.onclick=()=>{
     effort=+b.dataset.v;box.querySelectorAll('.effort button').forEach(x=>x.setAttribute('aria-pressed',x===b));
     const ok=$('#ok');ok.disabled=false;ok.style.opacity=1;
-    ok.textContent=w.ex===cur.length-1&&w.set===e.sets-1?'Salva e finisci':`Salva e riposa ${e.rest} secondi`;
+    ok.textContent=w.ex===cur.length-1&&w.set===e.sets-1?'Salva e finisci':`Salva e riposa ${restOf(e)} secondi`;
     ok.scrollIntoView({block:'nearest'});
   });
   $('#ok').onclick=()=>{
     w.done.push({name:e.name,reps:n,effort,goal:e.goal});
     if(++w.set>=e.sets){w.set=0;w.ex++}
     if(w.ex<cur.length)saveDraft();
-    cheer(w.ex>=cur.length);w.ex>=cur.length?summary():rest(e.rest);
+    cheer(w.ex>=cur.length);w.ex>=cur.length?summary():rest(restOf(e));
   };
 }
 let stopPose=()=>{};
@@ -904,7 +1069,7 @@ function ring(title,sec,sub,button,next){
   $('#quit').onclick=quit;$('#skip').onclick=next;
   const tick=()=>{
     const left=Math.max(0,Math.ceil((end-Date.now())/1000));
-    box.querySelectorAll('.ring circle').forEach((c,i)=>c.setAttribute('fill',i<left/sec*60?'#e0202a':'#2b2b2b'));
+    box.querySelectorAll('.ring circle').forEach((c,i)=>c.setAttribute('fill',i<left/sec*60?'var(--red)':'#2b2b2b'));
     if($('#t').textContent!==String(left)){$('#t').textContent=left;if(left<=3)beep(left?660:990,left?.12:.4)}
     if(!left){navigator.vibrate?.(300);next()}
   };
@@ -955,12 +1120,15 @@ function work(){
 }
 function summary(){
   stopWork();
+  const had=new Set(badges().filter(isGot).map(b=>b.id));
   save();
+  const fresh=S.badges?badges().filter(b=>isGot(b)&&!had.has(b.id)):[];
   /* obiettivo della prossima volta, con la stessa regola della schermata iniziale */
   const advice=(w.plan?planList(w.plan):cur).map(e=>[(e.after?'Nuovo: ':'')+e.name,amount(suggest(e)[0],e.unit?'s':'')]);
   box.innerHTML=head('Fine')+`<h2>Fatto<span class="red">.</span></h2><p class="label">${w.done.length} serie registrate</p>
     <div class="card" style="margin-top:14px"><div class="label">Obiettivo della prossima volta</div><ul id="adv"></ul></div><button class="primary" id="home">Torna a oggi</button>`;
   $('#adv').append(...advice.map(a=>row(...a)));
+  if(fresh.length){const g=el('div','grid');g.style.marginTop='14px';g.append(...fresh.map(badgeCard));$('#adv').closest('.card').before(el('p','label red new-badge',fresh.length>1?'Nuovi badge':'Nuovo badge'),g)}
   $('#quit').onclick=$('#home').onclick=quit;
   refresh();
 }
@@ -1203,7 +1371,7 @@ function stickFrontal(j){
   return j.sides.map(x=>line([x.h,x.k,x.f],'#777')).join('')+line([l.h,r.h],'#bbb')+line([[(l.s[0]+r.s[0])/2,j.sy],[(l.h[0]+r.h[0])/2,j.hy]],'#bbb')+
     line([l.s,r.s],'#f2f2f2')+j.sides.map(x=>line([x.s,x.e,x.w],'#f2f2f2')).join('')+`<circle cx="${j.head[0]}" cy="${j.head[1]}" r="9" fill="#f2f2f2" stroke="none"/>`;
 }
-function bagAt(x,y){return `<rect x="${x-11}" y="${y-4}" width="22" height="22" rx="7" fill="#e0202a" stroke="none"/>`}
+function bagAt(x,y){return `<rect x="${x-11}" y="${y-4}" width="22" height="22" rx="7" fill="var(--red)" stroke="none"/>`}
 function figureAt(key,m,view){
   const p=points(key,m);
   if(view==='side')return stickSide(p)+(BAG.includes(key)?bagAt(p[8],p[9]):'');
@@ -1254,7 +1422,7 @@ function openInfo(name){
   o.querySelector('h2').textContent=name;$('#ihow').textContent=how;$('#iwhy').textContent=why;
   $('#ineed').textContent=NEEDS[name]?'Serve: '+NEEDS[name]:'Non serve nulla';
   $('#izones').append(...zones.map(z=>el('span','tag',z)));
-  o.querySelectorAll('[data-z]').forEach(g=>g.setAttribute('fill',zones.includes(g.dataset.z)?'#e0202a':'#555'));
+  o.querySelectorAll('[data-z]').forEach(g=>g.setAttribute('fill',zones.includes(g.dataset.z)?'var(--red)':'#555'));
   $('#iclose').onclick=closeInfo;o.hidden=false;o.scrollTop=0;
   stopInfo=player($('#iplayer'),key);
 }
@@ -1276,7 +1444,76 @@ $('#export').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(history_,null,2)],{type:'application/json'}));
   a.download='dot-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
+drawMetals(); /* prima di disegnare i badge: il metallo "colore dell'app" nasce qui */
 refresh();
+
+/* ---- pannello impostazioni ---- */
+function applySettings(){
+  const root=document.documentElement,[c,on]=ACCENTS[S.accent];
+  root.style.setProperty('--red',c);root.style.setProperty('--on',on);
+  root.classList.toggle('calm',!S.motion);root.classList.toggle('plain',!S.grid);root.classList.toggle('noshine',!S.shine);
+  drawMetals();drawVersion();
+  if(!S.badges&&!$('#badges').hidden)$('[data-view=paths]').click();
+  $('[data-view=badges]').closest('.seg').hidden=$('#lvl').hidden=!S.badges;
+}
+function setOption(k,v){S[k]=v;try{localStorage.setItem(SKEY,JSON.stringify(S))}catch{}applySettings();refresh();drawSettings()}
+function drawSettings(){
+  const o=$('#settings'),at=o.scrollTop;
+  const sw=(k,label,note)=>{
+    const li=el('li','row set'),t=el('span','',label),b=el('button','sw');if(note)t.append(el('small','',note));
+    b.setAttribute('role','switch');b.setAttribute('aria-checked',S[k]);b.setAttribute('aria-label',label);b.dataset.k=k;b.onclick=()=>{setOption(k,!S[k]);$(`#settings [data-k=${k}]`).focus({preventScroll:true})};
+    li.append(t,b);return li};
+  const card=(title,...items)=>{const c=el('div','card');c.append(el('div','label',title),...items);return c};
+  const list=(...rows)=>{const u=el('ul');u.append(...rows);return u};
+  const chips=(k,opts)=>{const d=el('div','chips');d.append(...opts.map(([v,l])=>{const b=el('button','',l);b.setAttribute('aria-pressed',S[k]===v);b.onclick=()=>setOption(k,v);return b}));return d};
+  const top=el('div','head'),x=el('button','','Chiudi');x.onclick=()=>{o.hidden=true};top.append(el('h2','','Impostazioni'),x);
+  const colors=el('div','swatches');colors.append(...Object.entries(ACCENTS).map(([k,[c]])=>{const b=el('button');b.style.setProperty('--c',c);b.setAttribute('aria-label','Colore '+k);b.setAttribute('aria-pressed',S.accent===k);b.onclick=()=>setOption('accent',k);return b}));
+  const metal=S.badges?[el('p','hint','Metallo'),chips('metal',METAL_SETS)]:[];if(metal[0])metal[0].style.marginTop='12px';
+  const vtext=el('p','',versionText()),vb=el('button','ghost',latestV>VERSION?'Aggiorna adesso':'Controlla aggiornamenti');
+  vb.onclick=async()=>{if(latestV>VERSION){updateApp();return}vb.disabled=true;vb.textContent='Controllo…';await checkVersion();drawSettings()};
+  const reset=el('button','ghost','Ripristina impostazioni');reset.onclick=()=>{if(confirm('Riportare le impostazioni a quelle iniziali? Gli allenamenti non si toccano.')){S={...DEFAULTS};setOption('accent',S.accent)}};
+  o.replaceChildren(top,card('Colore dell’app',colors),
+    card('Badge',list(sw('badges','Mostra i badge'),...(S.badges?[sw('shine','Riflessi','La luce che scorre sul metallo')]:[])),...metal),
+    card('Allenamento',list(sw('warm','Riscaldamento'),sw('sound','Suoni'),sw('party','Festa a fine serie')),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
+    card('Aspetto',list(sw('motion','Animazioni'),sw('grid','Puntini sullo sfondo'),sw('version','Versione in alto','Se c’è un aggiornamento compare comunque'))),
+    card('Versione',vtext,vb),reset);
+  o.scrollTop=at;
+}
+$('#tune').onclick=()=>{drawSettings();$('#settings').hidden=false;$('#settings').scrollTop=0};
+
+/* ---- versione: confronta quella in uso con quella pubblicata ---- */
+let latestV=0,versionNote='';
+const versionText=()=>latestV>VERSION?`Stai usando la v${VERSION}. È uscita la v${latestV}.`:latestV?`v${VERSION} · aggiornata`:`v${VERSION} · non ho ancora potuto controllare`;
+function drawVersion(){
+  const b=$('#ver'),n=latestV>VERSION;
+  b.textContent=n?`Aggiorna a v${latestV}`:versionNote||'v'+VERSION;b.classList.toggle('new',n);b.hidden=!S.version&&!n;
+  b.setAttribute('aria-label',n?`Aggiorna alla versione ${latestV}`:`Versione ${VERSION}, tocca per controllare gli aggiornamenti`);
+}
+async function checkVersion(){
+  let ok=false;
+  if(/^https?:$/.test(location.protocol))try{
+    const r=await fetch('sw.js?v='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(8000)}),m=r.ok&&(await r.text()).match(/dot-v(\d+)/);
+    if(m){latestV=+m[1];ok=true}
+  }catch{}
+  drawVersion();return ok;
+}
+/* scarica i file nuovi nella copia offline e riparte */
+async function updateApp(){
+  $('#ver').textContent='Aggiorno…';
+  try{
+    const files=await Promise.all(['./','index.html','manifest.webmanifest'].map(async f=>[f,await fetch(f+'?v='+latestV,{cache:'reload'})]));
+    if(files.every(([,r])=>r.ok))for(const k of (await caches.keys()).filter(k=>k.startsWith('dot-'))){const c=await caches.open(k);for(const [f,r] of files)await c.put(f,r.clone())}
+    await (await navigator.serviceWorker?.getRegistration())?.update();
+  }catch{}
+  location.reload();
+}
+$('#ver').onclick=async()=>{
+  if(latestV>VERSION){updateApp();return}
+  versionNote='Controllo…';drawVersion();const ok=await checkVersion();
+  versionNote=ok?`v${VERSION} ✓ aggiornata`:'Sei offline';drawVersion();setTimeout(()=>{versionNote='';drawVersion()},2500);
+};
+applySettings();checkVersion();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVersion()});
 
 /* ---- sul telefono ---- */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -1287,7 +1524,7 @@ let audio=null;
 function unlockAudio(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume()}catch{}}
 document.addEventListener('pointerdown',unlockAudio);
 function beep(freq,len){
-  if(!audio||audio.state!=='running'||adaptNow().quiet)return;
+  if(!audio||audio.state!=='running'||!S.sound||adaptNow().quiet)return;
   const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime;
   o.frequency.value=freq;g.gain.setValueAtTime(.25,now);g.gain.exponentialRampToValueAtTime(.001,now+len);
   o.connect(g).connect(audio.destination);o.start(now);o.stop(now+len);
@@ -1396,7 +1633,7 @@ function gaze(x,y){buddy.style.setProperty('--ex',x.toFixed(1)+'px');buddy.style
 const GLANCES=[[0,0],[-3.5,0],[0,0],[3.5,0],[0,-2.5],[0,0],[2,2.5]];
 function wander(){
   clearTimeout(watching);
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)gaze(...GLANCES[glance++%GLANCES.length]);
+  if(!calm())gaze(...GLANCES[glance++%GLANCES.length]);
   watching=setTimeout(wander,1700);
 }
 wander();
@@ -1407,13 +1644,14 @@ document.addEventListener('pointerdown',e=>{
 });
 /* big: allenamento finito, festa più grande */
 function cheer(big){
+  if(!S.party)return;
   buddy.classList.remove('yay');void buddy.offsetWidth;buddy.classList.add('yay');
   clearTimeout(cheering);cheering=setTimeout(()=>buddy.classList.remove('yay'),big?2600:1600);
-  if(matchMedia('(prefers-reduced-motion:reduce)').matches||!buddy.animate)return;
+  if(calm()||!buddy.animate)return;
   const r=buddy.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,n=big?36:16;
   for(let i=0;i<n;i++){
     const s=document.createElement('i'),a=i/n*2*Math.PI,far=(big?110:65)+Math.random()*35;
-    s.className='spark';s.style.cssText=`left:${x}px;top:${y}px;background:${i%2?'#fff':'#e0202a'}`;document.body.append(s);
+    s.className='spark';s.style.cssText=`left:${x}px;top:${y}px;background:${i%2?'#fff':'var(--red)'}`;document.body.append(s);
     s.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${Math.cos(a)*far}px,${Math.sin(a)*far+25}px) scale(.2)`,opacity:0}],{duration:900+Math.random()*500,delay:150,easing:'cubic-bezier(.15,.7,.4,1)',fill:'backwards'}).onfinish=()=>s.remove();
   }
 }

@@ -1,5 +1,5 @@
 // offline: risponde dalla copia salvata e intanto la aggiorna
-const CACHE = 'dot-v15';
+const CACHE = 'dot-v16';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,7 +14,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // le richieste con ?v=... servono a controllare la versione: vanno sempre in rete
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.search) return;
   e.respondWith(caches.open(CACHE).then(async cache => {
     const saved = await cache.match(e.request);
     const fresh = fetch(e.request).then(res => {
