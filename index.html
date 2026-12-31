@@ -200,6 +200,13 @@ button:active{scale:.95}
   nav{padding:6px;gap:8px}
   nav button{padding:14px 26px;font-size:12px}
 }
+/* la pagina sta ferma e scorre solo main, come nel Lettore: così iPhone e iPad non sfumano la cima */
+html,body{height:100%;overflow:hidden}
+body{min-height:0}
+main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-left:max(16px,calc(50% - 199px));padding-right:max(16px,calc(50% - 199px))}
+@media (min-width:700px) and (min-height:500px){
+  main{max-width:none;padding-left:max(32px,calc(50% - 488px));padding-right:max(32px,calc(50% - 488px))}
+}
 </style>
 </head>
 <body>
@@ -328,7 +335,7 @@ function refresh(){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(n=>n.setAttribute('aria-current',n===b));
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==b.dataset.tab);
-  scrollTo(0,0);
+  document.querySelector('main').scrollTo(0,0);
 });
 
 /* skill calisthenics: [nome, obiettivo, unita'] */
@@ -464,7 +471,7 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
 function go(id){
   document.querySelectorAll('nav button').forEach(n=>n.setAttribute('aria-current',n.dataset.tab===id));
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==id);
-  scrollTo(0,0);
+  document.querySelector('main').scrollTo(0,0);
 }
 
 /* zone: esercizi scelti da una libreria, senza AI */
