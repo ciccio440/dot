@@ -189,7 +189,7 @@ main .grid>:nth-child(4){animation-delay:.18s!important}
 #workout>:nth-child(3){animation-delay:.04s}
 #workout>:nth-child(4){animation-delay:.08s}
 #workout>:nth-child(n+5){animation-delay:.12s}
-#workout>.ring{animation-name:zoom}
+.duo>.ring{animation:zoom .4s var(--ease) backwards}
 button{transition:background-color .22s,color .22s,border-color .22s,scale .12s}
 button:active{scale:.95}
 .week i,.cal i,.dots i,#body g[data-z]{transition:background-color .35s,fill .25s}
@@ -219,6 +219,13 @@ html.calm *,html.calm *:before{animation:none!important;transition:none!importan
 .srow select{flex:1;min-width:0}.srow button{flex:none;width:42px;height:42px;padding:0}
 #resume,#lightcard{margin-bottom:12px;border-color:var(--red)}
 .clock.prep{color:var(--red)}
+/* coach: scelta dell'esercizio da farsi spiegare */
+#picker{z-index:9}#pfind{width:100%;font-size:16px}#plist .card{margin-top:10px;padding:14px 18px}
+.prow{display:block;width:100%;padding:11px 0;border:0;border-bottom:1px dotted var(--line);border-radius:0;background:none;text-align:left;text-transform:none;letter-spacing:0;font-size:14px}
+.prow:last-child{border:0}.prow small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.msg.fig{width:85%;white-space:normal;scroll-margin-top:calc(62px + env(safe-area-inset-top))}.msg.fig svg{display:block;width:100%}.msg.fig p{margin-top:10px}.msg.fig .chips{margin-top:8px}
+/* i muscoli al lavoro si vedono solo dove c'e' spazio, su iPad */
+.muscles{display:none}
 /* riposo: anello piccolo e sotto il prossimo esercizio */
 .ring.small{width:168px;margin:8px auto 14px}
 .upnext h2{font-size:21px;margin-top:2px}.upnext .views{display:none}.upnext svg{display:block;width:100%;max-width:300px;margin:4px auto 0}
@@ -228,6 +235,10 @@ html.calm *,html.calm *:before{animation:none!important;transition:none!importan
    La testata non si anima, altrimenti il tasto si sposterebbe con lei */
 .over>.head>button{position:fixed;z-index:2;top:calc(8px + env(safe-area-inset-top));right:max(16px,calc(50% - 199px))}
 #workout>.head{animation:none}
+/* iPad in orizzontale: tre colonne, cosi' sta tutto senza scorrere */
+@media (min-width:1000px) and (min-height:500px){
+  .duo.duo{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr);grid-template-areas:"time what body" "go what body";grid-template-rows:auto 1fr}
+}
 /* iPad: due colonne e pannelli a tutto schermo */
 @media (min-width:700px) and (min-height:500px){
   .over>.head>button{top:calc(28px + env(safe-area-inset-top));right:32px}
@@ -237,6 +248,13 @@ html.calm *,html.calm *:before{animation:none!important;transition:none!importan
   #buddy,#ver,#tune{top:calc(30px + env(safe-area-inset-top))}
   #ver{left:max(32px,calc(50% - 488px))}#tune{right:max(32px,calc(50% - 488px))}
   .over{max-width:none;padding:calc(84px + env(safe-area-inset-top)) max(32px,calc(50% - 300px)) 40px}
+  /* allenamento: timer grande a sinistra, esercizio e muscoli a destra */
+  #workout:has(.duo){padding-left:max(32px,calc(50% - 488px));padding-right:max(32px,calc(50% - 488px))}
+  .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"time what" "go body";gap:14px 24px;align-items:start}
+  .duo>.ring,.duo>.time{grid-area:time;align-self:center}.duo>.upnext,.duo>.work{grid-area:what;margin:0}.duo>.primary{grid-area:go;margin:0;padding:20px}.duo>.muscles{grid-area:body;display:block}
+  .ring.small{width:100%;max-width:440px;margin:0 auto}
+  .duo .clock{font-size:170px;margin:0}
+  .muscles svg{display:block;width:100%;max-width:300px;margin:10px auto 0}
   #oggi .grid{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:14px;align-items:start}
   #oggi .grid>:first-child{grid-column:1;grid-row:1/span 2}
   #oggi .grid>:nth-child(2){grid-column:2;grid-row:1}
@@ -367,6 +385,11 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
       <button type="button" class="ghost" id="aioff">Scollega</button>
     </details>
   </div>
+<div class="over" id="picker" hidden>
+  <div class="head"><h2>Quale esercizio?</h2><button id="pclose">Chiudi</button></div>
+  <input id="pfind" type="search" placeholder="Cerca, anche in inglese" aria-label="Cerca un esercizio" autocomplete="off">
+  <div id="plist"></div>
+</div>
 <div class="over" id="workout" hidden></div>
 <div class="over" id="info" hidden></div>
 <div class="over" id="edit" hidden></div>
@@ -376,7 +399,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 <script>
 /* versione: deve essere lo stesso numero di CACHE in sw.js */
-const VERSION=17;
+const VERSION=18;
 /* ---- impostazioni, solo su questo dispositivo ---- */
 /* colore, testo leggibile sopra */
 const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
@@ -1109,8 +1132,8 @@ function ring(title,sec,sub,button,next){
   stopWork();
   const end=Date.now()+sec*1000;
   const dots=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI;return `<circle cx="${100+88*Math.sin(a)}" cy="${100-88*Math.cos(a)}" r="3"/>`}).join('');
-  box.innerHTML=head(title)+`<svg class="ring" viewBox="0 0 200 200">${dots}<text id="t" x="100" y="116" text-anchor="middle" fill="#f2f2f2" style="font:900 48px var(--dot)"></text></svg>
-    ${sub?`<p class="label" style="text-align:center">${sub}</p>`:''}<button class="primary" id="skip">${button}</button>`;
+  box.innerHTML=head(title)+`<div class="duo"><svg class="ring" viewBox="0 0 200 200">${dots}<text id="t" x="100" y="116" text-anchor="middle" fill="#f2f2f2" style="font:900 48px var(--dot)"></text></svg>
+    ${sub?`<p class="label" style="text-align:center">${sub}</p>`:''}<button class="primary" id="skip">${button}</button></div>`;
   $('#quit').onclick=quit;$('#skip').onclick=next;
   const tick=()=>{
     const left=Math.max(0,Math.ceil((end-Date.now())/1000));
@@ -1153,8 +1176,15 @@ function upNext(){
   h.append(tag(e.name)||'');t.append(`Serie ${w.set+1} di ${e.sets} · `,el('b','',amount(e.goal,e.unit?'s':'')));
   c.append(el('div','label',w.set?'Ancora':'Prossimo esercizio'),h,t,fig,el('p','hint',(NEEDS[e.name]?`Serve: ${NEEDS[e.name]}. `:'')+(e.unit?`Avrai ${S.prep} secondi per metterti in posizione. `:'')+e.tip));
   if(then)c.append(el('p','hint','Poi: '+then.name));
-  box.querySelector('.ring').classList.add('small');$('#skip').before(c);
+  box.querySelector('.ring').classList.add('small');$('#skip').before(c);$('#skip').after(muscles(e.name));
   if(key)stopPose=player(fig,key);
+}
+/* corpo con in evidenza i muscoli dell'esercizio */
+function paintBody(root,zones){root.querySelectorAll('[data-z]').forEach(g=>g.setAttribute('fill',zones.includes(g.dataset.z)?'var(--red)':'#555'))}
+function muscles(name){
+  const zones=INFO[name]?.[1]||[],c=el('div','card muscles'),chips=el('div','chips');
+  c.innerHTML=`<svg viewBox="0 0 300 342" aria-hidden="true">${$('#body').innerHTML}</svg>`;paintBody(c,zones);
+  chips.append(...zones.map(z=>el('span','tag',z)));c.prepend(el('div','label','Muscoli al lavoro'),chips);return c;
 }
 /* esecuzione: l'omino si muove mentre ti alleni */
 function work(){
@@ -1162,10 +1192,10 @@ function work(){
   const e=cur[w.ex],key=INFO[e.name]?.[0];
   box.innerHTML=head(`Esercizio ${w.ex+1}/${cur.length} · serie ${w.set+1}/${e.sets}`)+`
     <h2>${e.name}</h2><p class="target">Obiettivo: <b>${amount(e.goal,e.unit?'s':'')}</b></p>
-    <div class="card work" id="wplayer"></div>
-    <div class="clock" id="clock">0</div><p class="label" id="wlabel" style="text-align:center">secondi</p>
-    <button class="primary" id="made">Ho finito</button>`;
-  box.querySelector('h2').append(tag(e.name)||'');
+    <div class="duo"><div class="card work" id="wplayer"></div>
+    <div class="time"><div class="clock" id="clock">0</div><p class="label" id="wlabel" style="text-align:center">secondi</p></div>
+    <button class="primary" id="made">Ho finito</button></div>`;
+  box.querySelector('h2').append(tag(e.name)||'');$('#made').after(muscles(e.name));
   $('#quit').onclick=quit;
   /* nelle tenute il cronometro parte solo dopo il tempo per mettersi in posizione */
   const ready=Date.now()+S.prep*1000;let start=e.unit?0:Date.now(),shown=-1;
@@ -1239,11 +1269,57 @@ function showAnswer(text){
   b.onclick=()=>{$('#cclose').click();begin(found)};
   box.append(b);box.scrollIntoView({block:'nearest'});
 }
-async function ask(t){
+/* ---- "Come si fa?": si sceglie un esercizio e il coach lo spiega ---- */
+/* altri nomi con cui cercarli, soprattutto quelli inglesi */
+const ALIAS={
+  'Piegamenti classici':'push up;flessioni;piegamenti;piegamento','Piegamenti al muro':'wall push up;flessioni al muro','Piegamenti inclinati':'incline push up;flessioni inclinate','Piegamenti larghi':'wide push up;flessioni larghe',
+  'Piegamenti a diamante':'diamond push up;flessioni a diamante','Piegamenti archer':'archer push up;flessioni archer','Piegamento a un braccio':'one arm push up;flessioni a un braccio;piegamenti a un braccio','Pike push-up':'angle push up;push up ad angolo;push up in angolo;piegamenti ad angolo;pike',
+  'Verticale al muro':'wall handstand;handstand al muro','Verticale libera':'handstand;verticale','Piegamenti in verticale':'handstand push up;push up in verticale','Dip su sedia':'dip;dips;chair dip;dip push up','Estensioni a terra':'tricep extension;estensioni tricipiti',
+  'Planche raccolta':'tuck planche','Planche raccolta avanzata':'advanced tuck planche','Planche divaricata':'straddle planche','Planche':'full planche','L-sit raccolto':'tuck l sit','L-sit a una gamba':'one leg l sit','Hollow hold':'hollow body','Leg raise a terra':'leg raise;alzate gambe',
+  'Superman con trazione':'superman pull','Angeli proni':'reverse snow angel;prone angel','Ponte glutei':'glute bridge;ponte','Ponte a una gamba':'single leg glute bridge','Squat':'accosciata','Affondi indietro':'reverse lunge;lunge;affondi','Split squat bulgaro':'bulgarian split squat','Pistol assistito':'assisted pistol','Pistol squat':'pistol',
+  'Calf raise':'polpacci in piedi','Calf raise a una gamba':'single leg calf raise','Nordic curl assistito':'nordic curl;nordic','Rematore con zaino':'backpack row;rematore','Rematore sotto il tavolo':'table row;australian pull up;inverted row','Curl con zaino':'backpack curl;bicep curl','Curl con asciugamano':'towel curl','Tenuta con zaino':'farmer hold','Strizzata di asciugamano':'towel wring'
+};
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').replace(/pushup/g,'push up').trim();
+const namesOf=n=>[n,...(ALIAS[n]?.split(';')||[])].map(norm);
+/* esercizio nominato in una frase: vale il nome piu' lungo */
+function findEx(t){
+  const text=` ${norm(t)} `,hits=Object.keys(INFO).flatMap(n=>namesOf(n).filter(a=>text.includes(` ${a} `)).map(a=>[a.length,n]));
+  return hits.sort((a,b)=>b[0]-a[0])[0]?.[1];
+}
+const asksHow=t=>/\bcome (si |lo |la |li |le )?(fa|fanno|faccio(?! a )|esegu\w*)\b|\bspieg\w+|\besecuzione\b|\btecnica\b/.test(norm(t));
+let fig=null,stopFig=()=>{};
+/* si muove solo l'ultima figura, e solo a coach aperto */
+const playFig=()=>{stopFig();if(fig)stopFig=player(...fig)};
+async function explain(name,own){
+  if(busy){say('Un attimo: finisco la risposta di prima.');return}
+  const [key,zones,how,why]=INFO[name],need=NEEDS[name],c=el('div','msg fig'),root=el('div'),chips=el('div','chips');
+  say(own||`Come si fa bene: ${name}?`,true);
+  chips.append(...zones.map(z=>el('span','tag',z)));
+  c.append(el('b','',name),root,el('p','',how),chips);if(need)c.append(el('p','hint','Serve: '+need));
+  $('#msgs').append(c);fig=[root,key];playFig();c.scrollIntoView({block:'start'});
+  if(!aiConf()){say('Questa è la scheda breve. Per la spiegazione completa collega l’AI qui sotto.');aiState();c.scrollIntoView({block:'start'});return}
+  await ask(`${own?own+'\n':''}Spiegami come fare bene l'esercizio "${name}". Scheda dell'app: ${how} A cosa serve: ${why} Muscoli: ${zones.join(', ')}.${need?` Serve: ${need}.`:''}
+Dimmi, in quest'ordine: posizione di partenza; movimento passo per passo; respirazione; i tre errori più comuni e come correggerli; come capisco che lo sto facendo bene. Frasi brevi, una per riga. Resta coerente con la scheda e non proporre un allenamento.`,true);
+  c.scrollIntoView({block:'start'});
+}
+function drawPicker(){
+  const f=norm($('#pfind').value),cards=Object.keys(LIB).map(z=>{
+    const names=Object.keys(INFO).filter(n=>INFO[n][1][0]===z&&(!f||[...namesOf(n),...INFO[n][1].map(norm)].some(a=>a.includes(f))));if(!names.length)return null;
+    const c=el('div','card');c.append(el('div','label',z),...names.map(n=>{
+      const b=el('button','prow',n);b.append(el('small','',INFO[n][1].join(', ')+(NEEDS[n]?' · serve '+NEEDS[n]:'')));
+      b.onclick=()=>{$('#picker').hidden=true;explain(n)};return b}));
+    return c;
+  }).filter(Boolean);
+  $('#plist').replaceChildren(...(cards.length?cards:[el('p','hint','Nessun esercizio con questo nome.')]));
+}
+function openPicker(){$('#pfind').value='';drawPicker();$('#picker').hidden=false;$('#picker').scrollTop=0}
+$('#pfind').oninput=drawPicker;$('#pclose').onclick=()=>{$('#picker').hidden=true};
+
+async function ask(t,shown){
   if(busy)return;
   const conf=aiConf();
   if(!conf){say('Prima collega l’AI qui sotto.');aiState();return}
-  busy=true;say(t,true);const wait=say('Sto pensando…');
+  busy=true;if(!shown)say(t,true);const wait=say('Sto pensando…');
   const messages=[...chat,{role:'user',content:t}].slice(-8).map(m=>({...m,content:m.content.slice(0,1200)}));
   try{
     const res=await fetch(conf.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+encodeURIComponent(conf.key)},body:JSON.stringify({messages,context:aiContext()}),signal:AbortSignal.timeout(75000)});
@@ -1256,7 +1332,11 @@ async function ask(t){
 }
 say('Ciao. Cosa ti serve oggi?');
 $('#quick').append(...['Creami un allenamento','Ho 20 minuti','Mi fa male il polso','Sono in stallo'].map(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>ask(k);return b}));
-$('#ask').onsubmit=e=>{e.preventDefault();const t=$('#q').value.trim();if(t&&!busy){ask(t);$('#q').value=''}};
+$('#quick').prepend(Object.assign(el('button','','Come si fa…?'),{onclick:openPicker}));
+$('#ask').onsubmit=e=>{
+  e.preventDefault();const t=$('#q').value.trim();if(!t||busy)return;
+  const n=asksHow(t)&&findEx(t);n?explain(n,t):ask(t);$('#q').value='';
+};
 $('#aiform').onsubmit=e=>{
   e.preventDefault();
   let url;try{url=new URL($('#aiurl').value.trim())}catch{}
@@ -1490,15 +1570,15 @@ function openInfo(name){
   o.querySelector('h2').textContent=name;$('#ihow').textContent=how;$('#iwhy').textContent=why;
   $('#ineed').textContent=NEEDS[name]?'Serve: '+NEEDS[name]:'Non serve nulla';
   $('#izones').append(...zones.map(z=>el('span','tag',z)));
-  o.querySelectorAll('[data-z]').forEach(g=>g.setAttribute('fill',zones.includes(g.dataset.z)?'var(--red)':'#555'));
+  paintBody(o,zones);
   $('#iclose').onclick=closeInfo;o.hidden=false;o.scrollTop=0;
   stopInfo=player($('#iplayer'),key);
 }
 function closeInfo(){stopInfo();$('#info').hidden=true}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-info]');if(b){e.preventDefault();openInfo(b.dataset.info)}});
 
-$('#buddy').onclick=()=>{$('#coach').hidden=false;$('#buddy').hidden=true};
-$('#cclose').onclick=()=>{$('#coach').hidden=true;$('#buddy').hidden=false};
+$('#buddy').onclick=()=>{$('#coach').hidden=false;$('#buddy').hidden=true;playFig()};
+$('#cclose').onclick=()=>{stopFig();$('#coach').hidden=true;$('#buddy').hidden=false};
 /* da che lato entra la scheda */
 const ORDER=['oggi','zone','skill','dati'];
 document.addEventListener('click',e=>{
