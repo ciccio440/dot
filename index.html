@@ -161,6 +161,7 @@ button:active{scale:.95}
 @keyframes rise{from{opacity:0;translate:0 16px}}
 @keyframes zoom{from{opacity:0;scale:.6}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+#aiconf{margin-top:14px}#aiconf summary{color:var(--mute);font-size:12px;cursor:pointer}#aiform{display:grid;gap:8px;margin:10px 0}.msg{white-space:pre-wrap}.msg .go{display:block;width:100%;margin-top:10px;white-space:normal}
 </style>
 </head>
 <body>
@@ -232,11 +233,15 @@ button:active{scale:.95}
 <button id="buddy" aria-label="Apri il coach"><i></i><i></i></button>
   <div class="over" id="coach" hidden>
     <div class="head"><h2>Coach</h2><button id="cclose">Chiudi</button></div>
-    <p class="label red" style="margin-bottom:10px">Risposte finte</p>
+    <p class="label red" id="aistate" style="margin-bottom:10px"></p>
     <div id="msgs" aria-live="polite"></div>
     <div class="chips" id="quick"></div>
     <form id="ask"><input id="q" placeholder="Scrivi una domanda" aria-label="Domanda" autocomplete="off"><button>Invia</button></form>
-    <p class="label" style="margin-top:10px">Non scrivere dati personali.</p>
+    <p class="label" style="margin-top:10px">Non scrivere dati personali: quello che scrivi va a NVIDIA.</p>
+    <details id="aiconf"><summary>Collegamento AI</summary>
+      <form id="aiform"><input id="aiurl" type="url" placeholder="https://…workers.dev" aria-label="Indirizzo del Worker" autocapitalize="off" autocomplete="off"><input id="aikey" type="password" placeholder="Password del Worker" aria-label="Password del Worker" autocomplete="off"><button>Salva</button></form>
+      <button type="button" class="ghost" id="aioff">Scollega</button>
+    </details>
   </div>
 <div class="over" id="workout" hidden></div>
 <div class="over" id="info" hidden></div>
@@ -615,17 +620,58 @@ function summary(){
   refresh();
 }
 
-/* coach finto */
-const ANSWERS={
-  'Ho 20 minuti':'Faccio la versione corta: piegamenti e pike push-up, 3 serie ciascuno, recupero 60 secondi.',
-  'Mi fa male il polso':'Fermati se il dolore è forte o continua, e senti un professionista. Per oggi puoi evitare i carichi sul polso e fare solo gambe.',
-  'Sono in stallo':'Prova per due settimane discese lente di 3 secondi, lasciando 1-2 ripetizioni di margine.'
-};
-function say(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('#msgs').append(d);if(!$('#coach').hidden)d.scrollIntoView({block:'nearest'})}
-function ask(t){say(t,true);say(ANSWERS[t]||'Questo è un prototipo: le risposte vere arrivano quando colleghiamo l\u2019AI.')}
+/* coach: parla con il Worker Cloudflare, che a sua volta chiama NVIDIA */
+const AIKEY='dot-ai';
+let chat=[],busy=false;
+function aiConf(){try{const c=JSON.parse(localStorage.getItem(AIKEY));return c&&c.url&&c.key?c:null}catch{return null}}
+function say(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('#msgs').append(d);if(!$('#coach').hidden)d.scrollIntoView({block:'nearest'});return d}
+function aiState(){const on=!!aiConf();$('#aistate').textContent=on?'AI collegata':'AI non collegata';$('#aioff').hidden=!on;if(!on)$('#aiconf').open=true}
+function catalog(){const all=[...PLAN,...Object.values(LIB).flat()].filter(e=>usable(e.name));return [...new Map(all.map(e=>[e.name,e])).values()]}
+/* solo dati di allenamento, senza date */
+function aiContext(){
+  const recent=history_.slice(-3).flatMap(h=>h.sets.map(s=>`${s.name} ${s.reps} (sforzo ${s.effort}/10)`)).slice(-30);
+  return {gear,exercises:catalog().map(e=>e.name),recent};
+}
+const AIERR={401:'La password non è giusta.',429:'Troppe richieste: riprova fra un minuto.',500:'Nel Worker mancano i Secret.',504:'NVIDIA ci mette troppo: riprova.'};
+function showAnswer(text){
+  const m=text.match(/^\W*ALLENAMENTO:(.*)$/mi);
+  const byName=new Map(catalog().map(e=>[e.name.toLowerCase(),e]));
+  const found=m?[...new Set(m[1].split(';').map(n=>byName.get(n.replace(/[.*]+/g,'').trim().toLowerCase())).filter(Boolean))]:[];
+  const box=say((found.length?text.replace(m[0],''):text).trim()||'Ecco l’allenamento.');
+  if(!found.length)return;
+  const b=document.createElement('button');b.className='go';b.textContent='Inizia: '+found.map(e=>e.name).join(', ');
+  b.onclick=()=>{$('#cclose').click();begin(found)};
+  box.append(b);box.scrollIntoView({block:'nearest'});
+}
+async function ask(t){
+  if(busy)return;
+  const conf=aiConf();
+  if(!conf){say('Prima collega l’AI qui sotto.');aiState();return}
+  busy=true;say(t,true);const wait=say('Sto pensando…');
+  const messages=[...chat,{role:'user',content:t}].slice(-8);
+  try{
+    const res=await fetch(conf.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+encodeURIComponent(conf.key)},body:JSON.stringify({messages,context:aiContext()}),signal:AbortSignal.timeout(75000)});
+    const data=await res.json().catch(()=>({}));
+    wait.remove();
+    if(!res.ok||typeof data.text!=='string')say(AIERR[res.status]||'Il coach non risponde (errore '+res.status+').');
+    else{chat=[...messages,{role:'assistant',content:data.text}];showAnswer(data.text)}
+  }catch{wait.remove();say('Non riesco a collegarmi. Controlla internet e l’indirizzo del Worker.')}
+  busy=false;
+}
 say('Ciao. Cosa ti serve oggi?');
-$('#quick').append(...Object.keys(ANSWERS).map(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>ask(k);return b}));
-$('#ask').onsubmit=e=>{e.preventDefault();const t=$('#q').value.trim();if(t){ask(t);$('#q').value=''}};
+$('#quick').append(...['Creami un allenamento','Ho 20 minuti','Mi fa male il polso','Sono in stallo'].map(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>ask(k);return b}));
+$('#ask').onsubmit=e=>{e.preventDefault();const t=$('#q').value.trim();if(t&&!busy){ask(t);$('#q').value=''}};
+$('#aiform').onsubmit=e=>{
+  e.preventDefault();
+  let url;try{url=new URL($('#aiurl').value.trim())}catch{}
+  const key=$('#aikey').value.trim()||aiConf()?.key;
+  if(url?.protocol!=='https:'||!key){say('Servono l’indirizzo https del Worker e la password.');return}
+  try{localStorage.setItem(AIKEY,JSON.stringify({url:url.href,key}))}catch{say('Non riesco a salvare sul telefono.');return}
+  $('#aikey').value='';$('#aiconf').open=false;aiState();say('Salvato. Fammi una domanda per provare.');
+};
+$('#aioff').onclick=()=>{localStorage.removeItem(AIKEY);chat=[];$('#aiurl').value='';aiState()};
+$('#aiurl').value=aiConf()?.url||'';
+aiState();
 
 /* schede esercizi: pose originali a puntini.
    Punti: testa, spalla, anca, gomito, mano, ginocchio, piede [, gomito2, mano2, ginocchio2, piede2] */
