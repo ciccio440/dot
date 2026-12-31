@@ -1,5 +1,5 @@
 // offline: risponde dalla copia salvata e intanto la aggiorna
-const CACHE = 'dot-v16';
+const CACHE = 'dot-v17';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -10,6 +10,21 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k.startsWith('dot-') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+
+// promemoria mandati dal Worker
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(d.title || 'DOT', {
+    body: d.body || 'È ora di allenarsi.', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'dot-promemoria', lang: 'it'
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(all => all.length ? all[0].focus() : self.clients.openWindow('./')));
 });
 
 self.addEventListener('fetch', e => {

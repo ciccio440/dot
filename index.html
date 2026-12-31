@@ -217,7 +217,11 @@ html.calm *,html.calm *:before{animation:none!important;transition:none!importan
 .srow input,.srow select{font:16px ui-monospace,Consolas,Menlo,monospace;padding:10px 12px;color:var(--fg);background:#1f1f1f;border:1px solid var(--line);border-radius:99px}
 .srow input{flex:0 0 76px;text-align:center;-moz-appearance:textfield;appearance:textfield}.srow input::-webkit-inner-spin-button{-webkit-appearance:none}
 .srow select{flex:1;min-width:0}.srow button{flex:none;width:42px;height:42px;padding:0}
-#resume{margin-bottom:12px;border-color:var(--red)}
+#resume,#lightcard{margin-bottom:12px;border-color:var(--red)}
+.clock.prep{color:var(--red)}
+/* riposo: anello piccolo e sotto il prossimo esercizio */
+.ring.small{width:168px;margin:8px auto 14px}
+.upnext h2{font-size:21px;margin-top:2px}.upnext .views{display:none}.upnext svg{display:block;width:100%;max-width:300px;margin:4px auto 0}
 .train{width:100%;margin-top:12px;text-transform:none;letter-spacing:0}
 #aiconf{margin-top:14px}#aiconf summary{color:var(--mute);font-size:12px;cursor:pointer}#aiform{display:grid;gap:8px;margin:10px 0}.msg{white-space:pre-wrap}.msg .go{display:block;width:100%;margin-top:10px;white-space:normal}
 /* Chiudi ed Esci: fermi in alto a destra mentre il pannello scorre.
@@ -273,6 +277,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
   <section id="oggi">
     <div class="head"><h1>DOT<span class="red">.</span></h1><span class="label" id="date"></span></div>
     <div class="gear"></div>
+    <div class="card" id="lightcard" hidden></div>
     <div class="card" id="resume" hidden>
       <div class="label red">Allenamento interrotto</div><p id="rtext"></p>
       <button class="primary" id="rgo">Riprendi</button><button class="ghost" id="rend">Chiudi e salva</button>
@@ -371,18 +376,20 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 <script>
 /* versione: deve essere lo stesso numero di CACHE in sw.js */
-const VERSION=16;
+const VERSION=17;
 /* ---- impostazioni, solo su questo dispositivo ---- */
 /* colore, testo leggibile sopra */
 const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
 const METAL_SETS=[['misti','Ognuno il suo'],['oro','Oro'],['argento','Argento'],['bronzo','Bronzo'],['nero','Nero'],['tinta','Colore dell’app']];
 const RESTS=[[.75,'Breve'],[1,'Normale'],[1.25,'Lungo']];
-const SKEY='dot-settings',DEFAULTS={accent:'rosso',metal:'misti',badges:true,shine:true,motion:true,party:true,sound:true,warm:true,rest:1,version:true,grid:true};
+const SKEY='dot-settings',DEFAULTS={accent:'rosso',metal:'misti',badges:true,shine:true,motion:true,party:true,sound:true,voice:true,warm:true,rest:1,prep:5,trim:2,auto:true,version:true,grid:true};
+/* tenute: secondi per mettersi in posizione, e secondi da togliere per tornare al telefono */
+const PREPS=[[3,'3 s'],[5,'5 s'],[10,'10 s']],TRIMS=[[0,'0 s'],[2,'2 s'],[3,'3 s'],[5,'5 s']];
 let S={...DEFAULTS};
 try{const s=JSON.parse(localStorage.getItem(SKEY))||{};for(const k in DEFAULTS)if(typeof s[k]===typeof DEFAULTS[k])S[k]=s[k]}catch{}
 if(!Object.hasOwn(ACCENTS,S.accent))S.accent='rosso';
 if(!METAL_SETS.some(m=>m[0]===S.metal))S.metal='misti';
-if(!RESTS.some(r=>r[0]===S.rest))S.rest=1;
+for(const [k,opts] of [['rest',RESTS],['prep',PREPS],['trim',TRIMS]])if(!opts.some(r=>r[0]===S[k]))S[k]=DEFAULTS[k];
 const calm=()=>!S.motion||matchMedia('(prefers-reduced-motion:reduce)').matches;
 const restOf=e=>Math.round(e.rest*S.rest/5)*5;
 const PLAN=[
@@ -396,7 +403,7 @@ const NEEDS={'Dip su sedia':'sedia','Rematore con zaino':'zaino','Curl con zaino
 let gear='casa';
 try{if(localStorage.getItem('dot-gear')==='nulla')gear='nulla'}catch{}
 const usable=n=>gear==='casa'||!NEEDS[n];
-const exRow=e=>{const li=row(e.name+(NEEDS[e.name]?' · '+NEEDS[e.name]:''),`${e.sets}×${e.min}-${e.max}${e.unit?'s':''}`),b=tag(e.name);if(b)li.firstChild.append(b);return li};
+const exRow=e=>{const li=row(e.name+(NEEDS[e.name]?' · '+NEEDS[e.name]:''),e.light||e.alt?`${e.sets}×${propose(e).goal}${e.unit?'s':''}`:`${e.sets}×${e.min}-${e.max}${e.unit?'s':''}`),b=tag(e.name);if(b)li.firstChild.append(b);return li};
 function drawGear(){
   document.querySelectorAll('.gear').forEach(box_=>box_.replaceChildren(...[['nulla','Senza nulla'],['casa','Cose di casa']].map(([id,label])=>{
     const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',gear===id);
@@ -415,11 +422,11 @@ $('#date').textContent=new Date().toLocaleDateString('it-IT',{weekday:'short',da
 
 function row(a,b){const li=document.createElement('li');li.className='row';const x=document.createElement('span'),y=document.createElement('b');x.textContent=a;y.textContent=b;li.append(x,y);return li}
 function refresh(){
-  const id=planId(),plan=adaptList(planList(id));
+  const id=planId(),plan=todayList(id);drawLight();
   drawAdapt();$('#start').disabled=!plan.length;$('#start').textContent=plan.length?'Start':'Oggi riposa';
   $('#planname').textContent=PROGRAM.find(p=>p.id===id).name;
   $('#planlabel').textContent=chosen?'Allenamento scelto da te':history_.some(h=>h.plan&&!h.part&&day(h.date)===day(Date.now()))?'Prossimo allenamento':'Allenamento di oggi';
-  $('#meta').textContent=`${plan.length} esercizi · circa ${plan.length*6+(S.warm?3:0)} min`;
+  $('#meta').textContent=`${plan.length} esercizi · circa ${plan.reduce((a,e)=>a+e.sets*2,0)+(S.warm?3:0)} min`;
   $('#days').replaceChildren(...PROGRAM.map(p=>{const b=el('button','',p.short);b.setAttribute('aria-pressed',p.id===id);b.onclick=()=>{chosen=p.id;refresh()};return b}));
   $('#plan').replaceChildren(...plan.map(exRow));
   drawResume();
@@ -683,7 +690,7 @@ function weekStreak(days){
   let n=ok(0)?1:0;for(let b=1;ok(b);b++)n++;
   return n;
 }
-function setTarget(v){target=Math.min(7,Math.max(1,v));try{localStorage.setItem(TKEY,target)}catch{}refresh()}
+function setTarget(v){target=Math.min(7,Math.max(1,v));try{localStorage.setItem(TKEY,target)}catch{}refresh();if(push.on)pushSave().catch(()=>{})}
 $('#tless').onclick=()=>setTarget(target-1);$('#tmore').onclick=()=>setTarget(target+1);
 
 /* ---- grafici, solo con dati veri ---- */
@@ -843,7 +850,7 @@ function pick(slot){
   const start=Math.max(0,names.findLastIndex(n=>all.indexOf(n)<=from));
   const has=h=>h.sets.some(s=>names.includes(s.name)),rev=history_.slice().reverse();
   /* gli allenamenti adattati non fanno testo: li' gli esercizi erano cambiati apposta */
-  const past=rev.find(h=>h.plan&&!h.adapted&&has(h))||rev.find(h=>h.plan&&has(h))||rev.find(has);
+  const past=rev.find(h=>h.plan&&!h.adapted&&!h.light&&has(h))||rev.find(h=>h.plan&&has(h))||rev.find(has);
   const at=past?Math.max(...past.sets.map(s=>names.indexOf(s.name))):-1;
   if(past&&(past.plan||at>=start)){
     if(at<end&&maxed(past,def(names[at])))return {...def(names[at+1]),ladder:slot.l,after:names[at]};
@@ -955,9 +962,10 @@ let w=null,timer=null,cur=[];
 const box=$('#workout');
 /* obiettivo proposto in base all'ultima volta */
 function suggest(e){
-  const past=history_.slice().reverse().find(h=>h.sets.some(s=>s.name===e.name));
+  /* settimane leggere e serie corte non fanno testo */
+  const past=history_.slice().reverse().find(h=>!h.light&&h.sets.some(s=>s.name===e.name&&!s.alt));
   if(!past)return [e.min,'Prima volta: partiamo dal minimo'];
-  const sets=past.sets.filter(s=>s.name===e.name),step=stepOf(e),last=sets[sets.length-1].goal??e.min;
+  const sets=past.sets.filter(s=>s.name===e.name&&!s.alt),step=stepOf(e),last=sets[sets.length-1].goal??e.min;
   /* se esiste una variante piu' difficile non si sale oltre il massimo */
   const top=neighbour(e,1)?e.max:Infinity;
   if(sets.some(s=>s.effort>=10||s.reps<(s.goal??e.min)))return [Math.min(top,Math.max(1,last-step)),'Abbassato: l\u2019ultima volta era troppo'];
@@ -967,7 +975,38 @@ function suggest(e){
 }
 /* nelle tenute brevi 5 secondi alla volta sono troppi */
 const stepOf=e=>e.unit&&e.max>15?5:1;
-const propose=e=>{const [goal,why]=suggest(e);return {...e,goal,why:e.instead?`Solo per oggi, al posto di ${e.instead}`:e.after?`Variante nuova: hai raggiunto il massimo con ${e.after}`:why}};
+/* ---- stalli: 4 volte senza migliorare. Uno o due esercizi: DOT cambia le serie. Tre o piu': propone una settimana leggera ---- */
+const LKEY='dot-light',DAY=864e5;
+let light={from:0,until:0,no:0};
+try{const l=JSON.parse(localStorage.getItem(LKEY))||{};for(const k in light)if(Number.isFinite(l[k]))light[k]=l[k]}catch{}
+const isLight=()=>Date.now()<light.until;
+const lastLight=()=>Math.max(0,light.until<=Date.now()?light.until:0,...history_.filter(h=>h.light).map(h=>h.date));
+function stalled(n){
+  const from=lastLight(),b=history_.filter(h=>!h.light&&h.date>from).map(h=>h.sets.filter(s=>s.name===n&&!s.alt).map(s=>s.reps)).filter(x=>x.length).slice(-4).map(x=>Math.max(...x));
+  return b.length===4&&Math.max(...b.slice(1))<=b[0];
+}
+/* quante volte di fila l'esercizio e' gia' stato fatto a serie corte: dopo due si riprova normale */
+function shortRuns(n){let c=0;for(const h of history_.slice().reverse()){const s=h.sets.filter(x=>x.name===n);if(!s.length||h.light)continue;if(!s.every(x=>x.alt))break;c++}return c}
+function tuneList(list){
+  if(isLight())return list.map(e=>({...e,sets:2,light:true}));
+  if(!S.auto||adaptNow().short)return list;
+  let left=2; /* al massimo due per allenamento, per non allungarlo troppo */
+  return list.map(e=>!e.instead&&!e.after&&left&&stalled(e.name)&&shortRuns(e.name)<2?(left--,{...e,sets:5,alt:true}):e);
+}
+const todayList=id=>tuneList(adaptList(planList(id)));
+function setLight(l){light={...light,...l};try{localStorage.setItem(LKEY,JSON.stringify(light))}catch{}refresh()}
+function drawLight(){
+  const c=$('#lightcard'),now=Date.now(),names=!S.auto||w||isLight()||now-light.no<14*DAY||now-lastLight()<28*DAY?[]:[...new Set(PROGRAM.flatMap(p=>planList(p.id)).map(e=>e.name))].filter(stalled);
+  c.hidden=!isLight()&&names.length<3;if(c.hidden){c.replaceChildren();return}
+  const btn=(cls,label,fn)=>{const b=el('button',cls,label);b.onclick=fn;return b};
+  if(isLight())c.replaceChildren(el('div','label red','Settimana leggera'),el('p','',`Meno serie e obiettivi più bassi fino a ${new Date(light.until-1).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}.`),btn('ghost','Finisci prima',()=>setLight({until:Date.now()})));
+  else c.replaceChildren(el('div','label red','Un po\u2019 di riposo?'),el('p','',`Sei fermo su ${names.length} esercizi: ${names.slice(0,4).join(', ')}${names.length>4?'…':''}. Una settimana leggera aiuta a ripartire.`),
+    btn('primary','Inizia settimana leggera',()=>{const end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()+7);setLight({from:Date.now(),until:+end})}),btn('ghost','Non ora',()=>setLight({no:Date.now()})));
+}
+const propose=e=>{let [goal,why]=suggest(e);
+  if(e.light){goal=Math.max(1,Math.round(goal*.7));why='Settimana leggera: meno serie, più facili'}
+  else if(e.alt){goal=Math.max(1,Math.round(goal*.65));why='Eri fermo: 5 serie più corte per sbloccarti'}
+  return {...e,goal,why:e.instead?`Solo per oggi, al posto di ${e.instead}`:e.after?`Variante nuova: hai raggiunto il massimo con ${e.after}`:why}};
 /* dopo Start: prima si fissa l'obiettivo, poi parte il conto alla rovescia */
 function begin(list,plan){
   if(closeDraft())refresh();
@@ -996,11 +1035,11 @@ function goals(){
   const drawCards=()=>$('#goals').replaceChildren(...cur.map(card));
   drawCards();
 }
-$('#start').onclick=()=>{const id=planId();begin(adaptList(planList(id)),id)};
+$('#start').onclick=()=>{const id=planId();begin(todayList(id),id)};
 $('#cstart').onclick=()=>begin(custom);
 /* meno di meta' delle serie: il giorno resta da fare */
 function record(date,sets,list,plan){
-  const h={date,sets};
+  const h={date,sets};if(list.some(e=>e.light))h.light=true;
   if(plan){h.plan=plan;if(list.some(e=>e.instead))h.adapted=true;if(sets.length<list.reduce((a,e)=>a+e.sets,0)/2)h.part=true}
   history_.push(h);chosen=null;
   try{localStorage.setItem(KEY,JSON.stringify(history_));localStorage.removeItem(DKEY)}catch{}
@@ -1034,7 +1073,7 @@ function showSet(made){
     <h2>${e.name}</h2><p class="label">${NEEDS[e.name]?'Serve: '+NEEDS[e.name]+'. ':''}${e.tip}</p>
     <div class="dots" aria-label="Serie ${w.set+1} di ${e.sets}">${Array.from({length:e.sets},(_,i)=>`<i class="${i<w.set?'on':i===w.set?'now':''}"></i>`).join('')}</div>
     <p class="label" style="margin-top:8px">Serie ${w.set+1} di ${e.sets}</p>
-    <div class="card how"><b><span class="red">1.</span> ${e.unit?'Quanti secondi hai tenuto?':'Quante ne hai fatte?'}</b>
+    <div class="card how"><b><span class="red">1.</span> ${e.unit?'Quanti secondi hai tenuto?':'Quante ne hai fatte?'}</b>${made!==undefined&&S.trim?`<p id="trimmed">Ho già tolto ${S.trim} secondi per il ritorno al telefono.</p>`:''}
       <div class="step"><button id="less" aria-label="Meno">−</button><b id="n">${n}</b><button id="more" aria-label="Più">+</button></div></div>
     <div class="card how"><b><span class="red">2.</span> Com'è andata?</b>
       <div class="effort">${EFFORT.map(([v,l])=>`<button aria-pressed="false" data-v="${v}">${l}</button>`).join('')}</div></div>
@@ -1042,8 +1081,8 @@ function showSet(made){
   $('#quit').onclick=quit;
   box.querySelector('h2').append(tag(e.name)||'');
   const step=d=>{n=Math.max(0,n+d);$('#n').textContent=n};
-  $('#less').onclick=()=>step(-stepOf(e));
-  $('#more').onclick=()=>step(stepOf(e));
+  $('#less').onclick=()=>step(-1);
+  $('#more').onclick=()=>step(1);
   box.querySelectorAll('.effort button').forEach(b=>b.onclick=()=>{
     effort=+b.dataset.v;box.querySelectorAll('.effort button').forEach(x=>x.setAttribute('aria-pressed',x===b));
     const ok=$('#ok');ok.disabled=false;ok.style.opacity=1;
@@ -1051,21 +1090,27 @@ function showSet(made){
     ok.scrollIntoView({block:'nearest'});
   });
   $('#ok').onclick=()=>{
-    w.done.push({name:e.name,reps:n,effort,goal:e.goal});
+    w.done.push({name:e.name,reps:n,effort,goal:e.goal,...(e.alt&&{alt:true})});
     if(++w.set>=e.sets){w.set=0;w.ex++}
     if(w.ex<cur.length)saveDraft();
     cheer(w.ex>=cur.length);w.ex>=cur.length?summary():rest(restOf(e));
   };
 }
 let stopPose=()=>{};
-function stopWork(){clearInterval(timer);stopPose()}
+function stopWork(){clearInterval(timer);stopPose();hush()}
+/* voce: conta i secondi nelle tenute, quando non puoi guardare il telefono */
+const hush=()=>{try{if(speechSynthesis.speaking)speechSynthesis.cancel()}catch{}};
+function speak(text){
+  if(!S.voice||!S.sound||adaptNow().quiet||!('speechSynthesis' in window))return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';u.rate=1.15;speechSynthesis.speak(u)}catch{}
+}
 /* conto alla rovescia ad anello, usato per la partenza e per il recupero */
 function ring(title,sec,sub,button,next){
   stopWork();
   const end=Date.now()+sec*1000;
   const dots=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI;return `<circle cx="${100+88*Math.sin(a)}" cy="${100-88*Math.cos(a)}" r="3"/>`}).join('');
   box.innerHTML=head(title)+`<svg class="ring" viewBox="0 0 200 200">${dots}<text id="t" x="100" y="116" text-anchor="middle" fill="#f2f2f2" style="font:900 48px var(--dot)"></text></svg>
-    <p class="label" style="text-align:center">${sub}</p><button class="primary" id="skip">${button}</button>`;
+    ${sub?`<p class="label" style="text-align:center">${sub}</p>`:''}<button class="primary" id="skip">${button}</button>`;
   $('#quit').onclick=quit;$('#skip').onclick=next;
   const tick=()=>{
     const left=Math.max(0,Math.ceil((end-Date.now())/1000));
@@ -1100,8 +1145,17 @@ function warmup(list,i=0){
   timer=setInterval(()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));$('#clock').textContent=left;if(!left){beep(990,.3);navigator.vibrate?.(200);next()}},250);
   stopPose=player($('#wplayer'),m.key);
 }
-function countdown(){ring('Preparati',10,`Si inizia con ${cur[w.ex].name} · obiettivo ${amount(cur[w.ex].goal,cur[w.ex].unit?'s':'')}`,'Inizia subito',work)}
-function rest(sec){ring('Recupero',sec,`Prossimo: ${cur[w.ex].name} · serie ${w.set+1}`,'Salta',work)}
+function countdown(){ring('Preparati',10,'','Inizia subito',work);upNext()}
+function rest(sec){ring('Recupero',sec,'','Salta',work);upNext()}
+/* mentre riposi vedi gia' cosa ti aspetta */
+function upNext(){
+  const e=cur[w.ex],key=INFO[e.name]?.[0],c=el('div','card upnext'),h=el('h2','',e.name),fig=el('div'),t=el('p','target'),then=cur[w.ex+1];
+  h.append(tag(e.name)||'');t.append(`Serie ${w.set+1} di ${e.sets} · `,el('b','',amount(e.goal,e.unit?'s':'')));
+  c.append(el('div','label',w.set?'Ancora':'Prossimo esercizio'),h,t,fig,el('p','hint',(NEEDS[e.name]?`Serve: ${NEEDS[e.name]}. `:'')+(e.unit?`Avrai ${S.prep} secondi per metterti in posizione. `:'')+e.tip));
+  if(then)c.append(el('p','hint','Poi: '+then.name));
+  box.querySelector('.ring').classList.add('small');$('#skip').before(c);
+  if(key)stopPose=player(fig,key);
+}
 /* esecuzione: l'omino si muove mentre ti alleni */
 function work(){
   stopWork();
@@ -1109,13 +1163,27 @@ function work(){
   box.innerHTML=head(`Esercizio ${w.ex+1}/${cur.length} · serie ${w.set+1}/${e.sets}`)+`
     <h2>${e.name}</h2><p class="target">Obiettivo: <b>${amount(e.goal,e.unit?'s':'')}</b></p>
     <div class="card work" id="wplayer"></div>
-    <div class="clock" id="clock">0</div><p class="label" style="text-align:center">secondi</p>
+    <div class="clock" id="clock">0</div><p class="label" id="wlabel" style="text-align:center">secondi</p>
     <button class="primary" id="made">Ho finito</button>`;
   box.querySelector('h2').append(tag(e.name)||'');
   $('#quit').onclick=quit;
-  const start=Date.now(),secs=()=>Math.round((Date.now()-start)/1000);
-  let rang=false;timer=setInterval(()=>{$('#clock').textContent=secs();if(e.unit&&!rang&&secs()>=e.goal){rang=true;beep(990,.5)}},250);
-  $('#made').onclick=()=>showSet(e.unit?secs():undefined);
+  /* nelle tenute il cronometro parte solo dopo il tempo per mettersi in posizione */
+  const ready=Date.now()+S.prep*1000;let start=e.unit?0:Date.now(),shown=-1;
+  const secs=()=>Math.floor((Date.now()-start)/1000);
+  const go=()=>{start=Date.now();shown=-1;$('#clock').classList.remove('prep');$('#wlabel').textContent='secondi';$('#made').textContent='Ho finito';beep(990,.4);speak('Via')};
+  if(!start){$('#clock').classList.add('prep');$('#wlabel').textContent='Mettiti in posizione';$('#made').textContent='Parti subito'}
+  const tick=()=>{
+    if(!start){
+      const left=Math.max(0,Math.ceil((ready-Date.now())/1000));if(!left){go();return}
+      if(left!==shown){shown=left;$('#clock').textContent=left;if(left<=3){beep(660,.12);speak(String(left))}}
+      return;
+    }
+    const s=secs();if(s===shown)return;shown=s;$('#clock').textContent=s;if(!e.unit||!s)return;
+    if(s===e.goal){beep(990,.5);navigator.vibrate?.(300);speak('Obiettivo!')}
+    else if(e.goal<=15&&s<e.goal||s%5===0)speak(String(s));
+  };
+  timer=setInterval(tick,100);tick();
+  $('#made').onclick=()=>{if(!start){go();return}showSet(e.unit?Math.max(0,secs()-S.trim):undefined)};
   if(key)stopPose=player($('#wplayer'),key);
 }
 function summary(){
@@ -1124,7 +1192,7 @@ function summary(){
   save();
   const fresh=S.badges?badges().filter(b=>isGot(b)&&!had.has(b.id)):[];
   /* obiettivo della prossima volta, con la stessa regola della schermata iniziale */
-  const advice=(w.plan?planList(w.plan):cur).map(e=>[(e.after?'Nuovo: ':'')+e.name,amount(suggest(e)[0],e.unit?'s':'')]);
+  const advice=(w.plan?tuneList(planList(w.plan)):cur.map(({light,alt,...e})=>e)).map(propose).map(e=>[(e.after?'Nuovo: ':'')+e.name,(e.alt||e.light?e.sets+' serie da ':'')+amount(e.goal,e.unit?'s':'')]);
   box.innerHTML=head('Fine')+`<h2>Fatto<span class="red">.</span></h2><p class="label">${w.done.length} serie registrate</p>
     <div class="card" style="margin-top:14px"><div class="label">Obiettivo della prossima volta</div><ul id="adv"></ul></div><button class="primary" id="home">Torna a oggi</button>`;
   $('#adv').append(...advice.map(a=>row(...a)));
@@ -1148,11 +1216,11 @@ function aiContext(){
   const sessions=history_.slice(-8).reverse().map((h,i)=>`${i+1}) `+[...new Set(h.sets.map(s=>s.name))].map(n=>{const s=h.sets.filter(x=>x.name===n);return `${n} ${s.map(x=>x.reps).join('/')} (obiettivo ${s[s.length-1].goal??'—'}, sforzo ${Math.max(...s.map(x=>x.effort))}/10)`}).join('; '));
   const u=n=>timed(n)?' sec':' rip',names=[...new Set([...history_.flatMap(h=>h.sets.map(s=>s.name)),...Object.keys(records.best)])];
   const best_=names.filter(n=>best(n)).map(n=>`${n} ${best(n)}${u(n)}`);
-  const plan=adaptList(planList(planId())).map(propose).map(e=>`${e.name} ${e.sets}×${e.goal}${u(e.name)}`);
+  const plan=todayList(planId()).map(propose).map(e=>`${e.name} ${e.sets}×${e.goal}${u(e.name)}`);
   /* fermo: negli ultimi 3 allenamenti non ha superato quello di prima */
-  const stalls=names.filter(n=>{const b=sessionBests(n).slice(-4).map(x=>x.v);return b.length===4&&Math.max(...b.slice(1))<=b[0]});
+  const stalls=names.filter(stalled);
   const from=monday(Date.now()),week=`${[...activeDays()].filter(d=>new Date(d)>=from).length} giorni fatti su ${target}`;
-  return {gear,exercises:catalog().filter(e=>okToday(e.name)).map(e=>e.name),recent,sessions,records:best_,plan,today:adaptText(),stalls,week};
+  return {gear,exercises:catalog().filter(e=>okToday(e.name)).map(e=>e.name),recent,sessions,records:best_,plan,today:[...adaptText(),...(isLight()?['settimana leggera in corso']:[])],stalls,week};
 }
 const AIERR={401:'La password non è giusta.',429:'Troppe richieste: riprova fra un minuto.',500:'Nel Worker mancano i Secret.',504:'NVIDIA ci mette troppo: riprova.'};
 /* perché NVIDIA non ha risposto, secondo quello che riferisce il Worker */
@@ -1474,12 +1542,71 @@ function drawSettings(){
   const reset=el('button','ghost','Ripristina impostazioni');reset.onclick=()=>{if(confirm('Riportare le impostazioni a quelle iniziali? Gli allenamenti non si toccano.')){S={...DEFAULTS};setOption('accent',S.accent)}};
   o.replaceChildren(top,card('Colore dell’app',colors),
     card('Badge',list(sw('badges','Mostra i badge'),...(S.badges?[sw('shine','Riflessi','La luce che scorre sul metallo')]:[])),...metal),
-    card('Allenamento',list(sw('warm','Riscaldamento'),sw('sound','Suoni'),sw('party','Festa a fine serie')),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
+    card('Allenamento',list(sw('warm','Riscaldamento'),sw('sound','Suoni'),...(S.sound?[sw('voice','Voce','Conta i secondi nelle tenute')]:[]),sw('party','Festa a fine serie'),sw('auto','Reagisci agli stalli','Cambia le serie se sei fermo e propone la settimana leggera')),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
+    card('Tenute',el('p','hint','Tempo per metterti in posizione'),chips('prep',PREPS),el('p','hint','Secondi da togliere per tornare al telefono'),chips('trim',TRIMS)),
+    pushCard(),
     card('Aspetto',list(sw('motion','Animazioni'),sw('grid','Puntini sullo sfondo'),sw('version','Versione in alto','Se c’è un aggiornamento compare comunque'))),
     card('Versione',vtext,vb),reset);
   o.scrollTop=at;
 }
-$('#tune').onclick=()=>{drawSettings();$('#settings').hidden=false;$('#settings').scrollTop=0};
+$('#tune').onclick=()=>{
+  pushNote='';drawSettings();$('#settings').hidden=false;$('#settings').scrollTop=0;
+  if(push.on)pushCall({action:'key'}).then(drawSettings,()=>{});
+};
+
+/* ---- promemoria: li manda il Worker, una volta all'ora controlla se sei indietro ---- */
+const PKEY='dot-push',HOURS=[[9,'9:00'],[13,'13:00'],[18,'18:00'],[20,'20:00']];
+let push={on:false,hour:18,at:0},pushNote='',pushBusy=false,cronAt=null;
+try{const p=JSON.parse(localStorage.getItem(PKEY))||{};push={on:p.on===true,hour:HOURS.some(h=>h[0]===p.hour)?p.hour:18,at:+p.at||0}}catch{}
+const storePush=()=>{try{localStorage.setItem(PKEY,JSON.stringify(push))}catch{}};
+const PUSHERR={no:'Senza il permesso per le notifiche non posso avvisarti.',vecchio:'Il Worker è vecchio: incolla il codice nuovo su Cloudflare.',password:'La password del Worker non è giusta.',archivio:'Al Worker manca l’archivio DATA.',worker:'Prima collega il Worker dal coach.',sw:'L’app non è pronta: chiudila, riaprila e riprova.',push:'Il Worker non ha accettato questo dispositivo.'};
+async function pushCall(body){
+  const conf=aiConf();if(!conf)throw new Error('worker');
+  const r=await fetch(conf.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+encodeURIComponent(conf.key)},body:JSON.stringify({push:body}),signal:AbortSignal.timeout(15000)}),d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status===401?'password':d.error==='richiesta'||d.error==='secret'?'vecchio':d.error||'x');
+  if('cron' in d)cronAt=d.cron;return d;
+}
+const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error('sw')),6000))]);
+const keyText=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function pushSave(){
+  const reg=await swReady(),{key}=await pushCall({action:'key'});let sub=await reg.pushManager.getSubscription();
+  if(sub&&sub.options.applicationServerKey&&keyText(sub.options.applicationServerKey)!==key){await sub.unsubscribe();sub=null}
+  sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
+  await pushCall({action:'save',sub:sub.toJSON(),target,hour:push.hour,tz:Intl.DateTimeFormat().resolvedOptions().timeZone});
+  push.at=Date.now();push.on=true;storePush();
+}
+async function pushDo(fn,done){
+  if(pushBusy)return;pushBusy=true;pushNote='Un attimo…';drawSettings();
+  try{await fn();pushNote=done}catch(e){pushNote=PUSHERR[e.message]||'Non riuscito: controlla la connessione e riprova.'}
+  pushBusy=false;drawSettings();
+}
+function pushToggle(){
+  if(push.on)return pushDo(async()=>{
+    const sub=await (await swReady()).pushManager.getSubscription();
+    if(sub){await pushCall({action:'off',endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}
+    push.on=false;storePush()},'Promemoria spento.');
+  /* il permesso va chiesto subito, dentro il tocco */
+  const asked=Notification.requestPermission();
+  return pushDo(async()=>{if(await asked!=='granted')throw new Error('no');await pushSave()},'Promemoria attivo.').then(()=>{
+    if(!push.on&&Notification.permission==='denied'){pushNote='Permesso negato. Su iPhone: Impostazioni, Notifiche, DOT.';drawSettings()}});
+}
+function pushCard(){
+  const c=el('div','card'),ul=el('ul'),li=el('li','row set'),t=el('span','','Avvisami se sono indietro'),b=el('button','sw');
+  t.append(el('small','','Da mercoledì, al massimo un giorno sì e uno no'));b.setAttribute('role','switch');b.setAttribute('aria-checked',push.on);b.setAttribute('aria-label','Promemoria');b.onclick=pushToggle;
+  li.append(t,b);ul.append(li);c.append(el('div','label','Promemoria'),ul);
+  if(!pushSupported()){b.disabled=true;b.style.opacity=.4;c.append(el('p','hint','Qui le notifiche non ci sono. Su iPhone funzionano solo aprendo DOT dalla schermata Home.'));return c}
+  if(push.on){
+    const d=el('div','chips');d.append(...HOURS.map(([h,l])=>{const x=el('button','',l);x.setAttribute('aria-pressed',push.hour===h);x.onclick=()=>{push.hour=h;pushDo(pushSave,`Ti avviso alle ${l}.`)};return x}));
+    const test=el('button','ghost','Manda una prova');test.onclick=()=>pushDo(async()=>{const s=await (await swReady()).pushManager.getSubscription();if(!s)throw new Error('sw');await pushCall({action:'test',endpoint:s.endpoint})},'Prova inviata: arriva fra qualche secondo.');
+    c.append(d,test);
+    if(cronAt!==null)c.append(el('p','hint',cronAt>Date.now()-2*36e5?'Ultimo controllo del Worker: '+new Date(cronAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'.':'Il controllo orario non parte ancora: su Cloudflare aggiungi il Cron Trigger «0 * * * *».'));
+  }
+  if(pushNote)c.append(Object.assign(el('p','hint red',pushNote),{role:'status'}));
+  c.lastChild.style.marginTop='10px';return c;
+}
+const pushSupported=()=>'PushManager' in window&&'Notification' in window&&'serviceWorker' in navigator;
+/* ogni giorno rinnova l'iscrizione, che il sistema a volte cambia */
+if(push.on&&pushSupported()&&aiConf()&&Date.now()-push.at>DAY)pushSave().catch(()=>{});
 
 /* ---- versione: confronta quella in uso con quella pubblicata ---- */
 let latestV=0,versionNote='';
@@ -1521,7 +1648,8 @@ navigator.storage?.persist?.().catch(()=>{});
 
 /* bip: l'audio si sblocca solo dopo un tocco */
 let audio=null;
-function unlockAudio(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume()}catch{}}
+let voiceReady=false; /* anche la voce su iPhone parte solo se il primo suono nasce da un tocco */
+function unlockAudio(){if(!voiceReady&&'speechSynthesis' in window)try{voiceReady=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume()}catch{}}
 document.addEventListener('pointerdown',unlockAudio);
 function beep(freq,len){
   if(!audio||audio.state!=='running'||!S.sound||adaptNow().quiet)return;
