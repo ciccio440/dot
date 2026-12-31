@@ -235,58 +235,162 @@ html.calm *,html.calm *:before{animation:none!important;transition:none!importan
    La testata non si anima, altrimenti il tasto si sposterebbe con lei */
 .over>.head>button{position:fixed;z-index:2;top:calc(8px + env(safe-area-inset-top));right:max(16px,calc(50% - 199px))}
 #workout>.head{animation:none}
-/* iPad in orizzontale: tre colonne, cosi' sta tutto senza scorrere */
-@media (min-width:1000px) and (min-height:500px){
-  .duo.duo{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr);grid-template-areas:"time what body" "go what body";grid-template-rows:auto 1fr}
-}
-/* iPad: due colonne e pannelli a tutto schermo */
-@media (min-width:700px) and (min-height:500px){
-  .over>.head>button{top:calc(28px + env(safe-area-inset-top));right:32px}
-  body{font-size:15px}
-  main{max-width:1040px;padding:calc(84px + env(safe-area-inset-top)) 32px 120px}
-  /* il pallino sta più in basso, fuori dalla sfumatura che iPadOS mette in cima */
-  #buddy,#ver,#tune{top:calc(30px + env(safe-area-inset-top))}
-  #ver{left:max(32px,calc(50% - 488px))}#tune{right:max(32px,calc(50% - 488px))}
-  .over{max-width:none;padding:calc(84px + env(safe-area-inset-top)) max(32px,calc(50% - 300px)) 40px}
-  /* allenamento: timer grande a sinistra, esercizio e muscoli a destra */
-  #workout:has(.duo){padding-left:max(32px,calc(50% - 488px));padding-right:max(32px,calc(50% - 488px))}
-  .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"time what" "go body";gap:14px 24px;align-items:start}
-  .duo>.ring,.duo>.time{grid-area:time;align-self:center}.duo>.upnext,.duo>.work{grid-area:what;margin:0}.duo>.primary{grid-area:go;margin:0;padding:20px}.duo>.muscles{grid-area:body;display:block}
-  .ring.small{width:100%;max-width:440px;margin:0 auto}
-  .duo .clock{font-size:170px;margin:0}
-  .muscles svg{display:block;width:100%;max-width:300px;margin:10px auto 0}
-  #oggi .grid{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:14px;align-items:start}
-  #oggi .grid>:first-child{grid-column:1;grid-row:1/span 2}
-  #oggi .grid>:nth-child(2){grid-column:2;grid-row:1}
-  #oggi .grid>:nth-child(3){grid-column:3;grid-row:1}
-  #oggi .grid>:nth-child(4){grid-column:2/-1;grid-row:2}
-  #oggi .big{font-size:44px}
-  .week{gap:4px}.week i{width:26px;height:26px}
-  .gear{max-width:460px}
-  #zone{max-width:560px;margin:0 auto}
-  #zone:has(#custom:not([hidden])){max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}
-  #zone:has(#custom:not([hidden]))>.head,#zone:has(#custom:not([hidden]))>.gear{grid-column:1/-1}
-  #zone #custom{margin-top:0!important}
-  .seg{max-width:460px;margin-inline:auto}
-  #paths{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:0 14px}
-  #paths>.path{width:calc(50% - 7px)}
-  #paths>.intro{width:100%;text-align:center}
-  #paths>.seg{width:100%;max-width:none;padding-inline:calc(50% - 230px)}
-  #zone>.gear{margin-inline:auto}
-  #body{display:block;width:100%;max-height:52vh}
-  #badges{grid-template-columns:repeat(4,1fr)}
-  #sessioni:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}
-  #sessioni>.head,#sessioni>.trio{grid-column:1/-1}
-  #dati .grid>:nth-child(-n+4){grid-column:auto}
-  nav{padding:6px;gap:8px}
-  nav button{padding:14px 26px;font-size:12px}
-}
+.pad,.rail{display:none}
 /* la pagina sta ferma e scorre solo main, come nel Lettore: così iPhone e iPad non sfumano la cima */
 html,body{height:100%;overflow:hidden}
 body{min-height:0}
 main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-left:max(16px,calc(50% - 199px));padding-right:max(16px,calc(50% - 199px))}
+/* ---- iPad: menu e coach in una colonna a sinistra, schermate a tutto spazio.
+   --side: larghezza della colonna; --rail: da dove partono i pannelli (0 in allenamento, che copre tutto) ---- */
 @media (min-width:700px) and (min-height:500px){
-  main{max-width:none;padding-left:max(32px,calc(50% - 488px));padding-right:max(32px,calc(50% - 488px))}
+  body{--side:104px;--rail:104px;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);font-size:15px}
+  body:has(#workout:not([hidden])){--rail:0px}
+  .pad{display:block}
+  .rail{display:block;position:fixed;left:0;top:0;bottom:0;width:var(--side);background:#0b0b0b;border-right:1px solid var(--line)}
+  .rail span{position:absolute;left:0;right:0;top:calc(112px + var(--st));text-align:center}
+  nav{left:0;top:50%;bottom:auto;transform:translateY(-50%);width:var(--side);flex-direction:column;gap:6px;padding:0 12px;background:none;border:0;border-radius:0}
+  nav button{padding:19px 0;font-size:12px}
+  #buddy{left:calc((var(--side) - 64px)/2);top:calc(36px + var(--st));width:64px;height:64px;gap:11px}
+  #buddy i{width:9px;height:13px}
+  #buddy[hidden]{display:flex!important}
+  body:has(#workout:not([hidden])) #buddy{left:calc(50% - 28px);top:calc(24px + var(--st));width:56px;height:56px}
+  body:has(#coach:not([hidden])) nav button[aria-current=true]{background:#242424;color:var(--fg)}
+  body:has(#coach:not([hidden])) .rail span{color:var(--fg)}
+  #tune{left:calc((var(--side) - 50px)/2);right:auto;top:auto;bottom:calc(24px + var(--sb));width:50px;height:50px}
+  #ver{left:10px;width:calc(var(--side) - 20px);top:auto;bottom:calc(88px + var(--sb));margin:0;padding:6px 4px;text-align:center}
+  main{left:var(--side);max-width:none;padding:calc(34px + var(--st)) 28px calc(30px + var(--sb))}
+  .over{left:var(--rail);max-width:none;margin:0;padding:calc(34px + var(--st)) 28px calc(30px + var(--sb))}
+  .over>.head>button{top:calc(26px + var(--st));right:28px}
+  .head h2{font-size:34px}
+  .over>.head{min-height:36px}
+
+  /* coach: a sinistra gli esercizi, a destra la chat che riempie lo schermo */
+  #coach{display:grid;grid-template:"list head" auto "list state" auto "list msgs" minmax(160px,1fr) "list quick" auto "list ask" auto "list note" auto "list conf" auto/248px minmax(0,1fr);column-gap:24px;padding:0 28px calc(20px + var(--sb)) 0}
+  #coach>.head{grid-area:head;padding-top:calc(34px + var(--st));margin-bottom:4px}
+  #aistate{grid-area:state}
+  #msgs{grid-area:msgs;overflow:auto;overscroll-behavior:contain;margin:0 0 16px;gap:12px;font-size:16px;padding-right:4px}
+  #msgs>.msg:first-child{margin-top:auto}
+  .msg{max-width:min(82%,680px);padding:15px 20px}
+  .msg.fig{width:min(100%,480px);scroll-margin-top:0}
+  /* chat ancora vuota: il coach in grande */
+  #msgs:has(>.msg:only-child):before{content:'';flex:1;min-height:180px;background:radial-gradient(ellipse 12px 18px at calc(50% - 25px) 50%,var(--on) 97%,transparent),radial-gradient(ellipse 12px 18px at calc(50% + 25px) 50%,var(--on) 97%,transparent),radial-gradient(circle 80px at 50% 50%,var(--red) 99%,transparent)}
+  #msgs>.msg:only-child{margin:0 auto;font-size:20px}
+  #quick{grid-area:quick;margin:0;gap:8px}#quick button{padding:13px 16px;font-size:12px;letter-spacing:0}#quick>:first-child{display:none}
+  #ask{grid-area:ask}#ask input{font-size:17px;padding:17px 22px}#ask button{padding:17px 26px}
+  #coach>p.label:not(#aistate){grid-area:note;letter-spacing:.5px;text-transform:none}
+  #aiconf{grid-area:conf;margin-top:4px;padding-bottom:0}
+  #picker,#picker[hidden]{display:block!important;position:static;grid-area:list;z-index:auto;height:0;min-height:calc(100% + 20px + var(--sb));padding:calc(34px + var(--st)) 16px 30px;opacity:1;pointer-events:auto;background:#0b0b0b;border-right:1px solid var(--line)}
+  #picker>.head>button{display:none}#picker>.head{margin-bottom:12px}#picker>.head h2{font-size:18px}
+  #plist .card{padding:12px 14px;border-radius:20px}#pfind{padding:12px 16px}
+
+  /* oggi */
+  #oggi:not([hidden]){min-height:100%;display:flex;flex-direction:column}
+  h1{font-size:56px}
+  /* la scelta in alto sta sulla riga del titolo */
+  main>section{position:relative}
+  #oggi>.head,#zone>.head,#skill>.head{justify-content:flex-start;gap:18px;min-height:50px;align-items:center}
+  main>section>.gear,#skill>.seg{position:absolute;top:0;right:0;width:min(400px,56%);max-width:none;margin:0}
+  #oggi .grid{flex:1;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"plan plan plan plan" "ses next week week" "mus mus co co";grid-template-rows:1fr auto auto}
+  #oggi .grid>:nth-child(1){grid-area:plan;display:flex;flex-direction:column}
+  #oggi .grid>:nth-child(2){grid-area:ses;align-self:start}
+  #oggi .grid>:nth-child(3){grid-area:next;align-self:start}
+  #oggi .grid>:nth-child(4){grid-area:week;display:flex;flex-direction:column;justify-content:center}
+  #tmus{grid-area:mus}#cocard{grid-area:co;display:flex;flex-direction:column}
+  #oggi .big{font-size:42px}
+  #planname{font-size:36px}
+  #plan{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;font-size:17px}
+  #start{padding:20px;font-size:16px}
+  .week{gap:6px}
+  #tmus{display:flex;flex-direction:column}.tm{flex:1;display:flex;gap:10px;align-items:center;margin-top:8px}.tm svg{flex:1;min-width:0;max-height:26vh}.tm .chips{flex-direction:column;margin:0;align-items:flex-start}
+  #cocard p{margin:8px 0 4px}#coq{display:grid;gap:8px;flex:1;margin-top:8px}#coq button{padding:12px;font-size:12px}
+
+  /* zone: corpo grande a sinistra, allenamento a destra */
+  #zone:not([hidden]){min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
+    #zone>.card{margin-top:0!important}
+  #zone>.card:nth-of-type(3){display:flex;flex-direction:column}
+  #body{display:block;width:100%;flex:1;min-height:0;max-height:46vh;margin:auto 0}
+  #muscles{gap:8px}#muscles button{padding:12px 15px}
+  #zone>.card~.card{margin-top:14px!important;font-size:16px}
+  #zone:has(#custom:not([hidden])) #zhint{display:none}
+  #zlow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}#zlow button{width:100%;padding:9px 0;border:0;border-radius:0;background:none;text-align:left;text-transform:none;letter-spacing:0;font-size:14px;grid-template-columns:118px 1fr 30px}
+
+  /* skill */
+  #paths:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  #paths>.intro,#paths>.seg{grid-column:1/-1;margin:0}#paths>.seg{width:100%}
+  #paths>.path{margin:0}#paths .more{display:none}#paths summary{cursor:default}
+  #paths>.path:last-child:nth-of-type(odd){grid-column:1/-1}
+  #badges{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .badge .medal{width:min(158px,100%)}.badge{padding:20px 12px;font-size:16px}
+
+  /* sessioni e dati */
+  #sessioni:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;align-items:start}
+  #sessioni>.head,#sessioni>.trio{grid-column:1/-1}
+  .trio{gap:14px}.trio .card{padding:22px 8px}.trio b{font-size:46px}
+  .cal i{width:min(40px,100%);height:auto;aspect-ratio:1;font-size:13px}
+  #dati:not([hidden]){min-height:100%;display:flex;flex-direction:column}
+  #dati .grid{flex:1;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+  #dati .grid>*{grid-column:auto}#dati .grid>:nth-child(5){grid-column:1/-1}
+  .bars{height:190px}
+
+  /* impostazioni, scheda, correzione, medaglia */
+  .cols{columns:310px;column-gap:14px}.cols>.card{break-inside:avoid}
+  #info>h2{font-size:38px}
+  .sheet{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:16px}
+  .sheet>.card{margin:0!important}.sheet>:nth-child(3){grid-column:2;grid-row:1/span 2}.sheet{grid-template-rows:auto 1fr}#ihow{font-size:18px}
+  #esets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;align-items:start}#esets .card{margin:0}
+  .stage{height:56vh}.coin{width:min(400px,50vh);height:min(400px,50vh)}
+
+  /* allenamento: tutto schermo, un colpo d'occhio anche da lontano */
+  #workout{left:0;padding:calc(96px + var(--st)) max(32px,calc(50% - 640px)) calc(30px + var(--sb))}
+  #workout>h2{font-size:40px}.target{font-size:20px}
+  #workout:has(.duo){display:flex;flex-direction:column}
+  .duo{flex:1;display:grid;gap:18px 24px;margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"time time" "what body" "go go";grid-template-rows:1fr auto auto}
+  .duo>.ring,.duo>.time{grid-area:time;align-self:center}
+  .duo>.upnext,.duo>.work{grid-area:what;margin:0;display:flex;flex-direction:column;justify-content:center}
+  .duo>.primary{grid-area:go;margin:0;padding:24px;font-size:16px}
+  .duo>.muscles{grid-area:body;display:flex;flex-direction:column}
+  .ring.small{width:100%;max-width:min(440px,44vh);margin:0 auto}
+  .duo .clock{font-size:200px;margin:0}
+  .upnext h2{font-size:28px}.upnext svg{max-width:none}.upnext .hint{font-size:14px}
+  .muscles svg{display:block;width:100%;max-width:380px;max-height:34vh;margin:auto}
+  .duo.pair{grid-template-areas:"what what" "time time" "go skip";grid-template-rows:auto 1fr auto}.duo.pair>.ghost{grid-area:skip;margin:0}
+  .pair .work svg{max-height:40vh}
+  #goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin-top:14px}#goals .goal{margin:0}
+  #go,#ok,#home{padding:22px;font-size:16px}
+  #workout:has(.asks),#workout:has(#adv){padding-left:max(32px,calc(50% - 440px));padding-right:max(32px,calc(50% - 440px))}
+  .asks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}.asks .how{margin:0;padding:22px;font-size:17px}
+  .asks .step{margin-top:26px}.asks .effort{gap:10px;margin-top:20px}.asks .effort button{padding:26px 0;font-size:14px}
+}
+/* iPad in orizzontale */
+@media (min-width:1000px) and (min-height:500px) and (orientation:landscape){
+  body{--side:168px;--rail:168px}
+  nav{padding:0 16px}nav button{font-size:13px}
+  #coach{grid-template-columns:310px minmax(0,1fr)}
+  /* scheda dell'esercizio nella chat: figura a sinistra, testo a destra */
+  .msg.fig{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:0 22px;width:min(100%,760px);max-width:none}.msg.fig>*{grid-column:2}.msg.fig>div:not(.chips){grid-column:1;grid-row:1/-1}
+  #oggi .grid{grid-template-columns:minmax(0,1.3fr) minmax(0,.5fr) minmax(0,.5fr);grid-template-areas:"plan ses next" "plan week week" "plan mus mus" "co mus mus";grid-template-rows:auto auto 1fr auto}
+  #coq{grid-template-columns:1fr 1fr}
+  #zone:not([hidden]){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 14px}
+  #zone>.head{grid-column:1/-1}#zone>.card{grid-row:2}#zone>.card~.card{grid-column:2;margin-top:0!important}#custom{align-self:start}
+  #zhint{display:flex;flex-direction:column}#zlow{flex:1;display:flex;flex-direction:column;justify-content:space-evenly}
+  #body{max-height:60vh}
+  .tm svg{max-height:32vh}
+  #paths:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  #paths:has(>.path:nth-of-type(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #paths>.path:last-child:nth-of-type(odd){grid-column:auto}
+  #badges{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #sessioni:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  #dati .grid{grid-template-columns:repeat(6,minmax(0,1fr));align-content:stretch}
+  #dati .grid>*{grid-column:span 2}#dati .grid>:nth-child(-n+2){grid-column:span 3}#dati .grid>:nth-child(5){grid-column:span 2}
+  .duo{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.95fr);grid-template-areas:"time what body" "go what body";grid-template-rows:1fr auto}
+  .ring.small{max-width:min(520px,62vh)}
+  .muscles svg{max-height:56vh}
+  .duo.pair{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"time what" "go what" "skip what";grid-template-rows:1fr auto auto}
+  .pair .work svg{max-height:none}
+}
+/* iPad mini in orizzontale: meno alto */
+@media (min-width:1000px) and (min-height:500px) and (max-height:790px) and (orientation:landscape){
+  #planname{font-size:30px}#plan li.row{padding:3px 0}#start{padding:16px}#coq button{padding:9px}#body{max-height:54vh}.tm svg{max-height:28vh}
 }
 </style>
 </head>
@@ -318,6 +422,8 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
       <button class="card round" data-go="sessioni"><span class="big" id="streak"></span><span class="label">Sessioni ›</span></button>
       <button class="card round" data-go="skill"><span class="big red" id="nextv"></span><span class="label" id="nextl"></span></button>
       <div class="card wide"><div class="head" style="margin:0"><span class="label">Questa settimana</span><span class="label" id="wcount"></span></div><div class="week" id="week"></div></div>
+      <div class="card wide pad" id="tmus"></div>
+      <div class="card wide pad" id="cocard"><div class="label">Chiedi al coach</div><div id="coq"></div></div>
     </div>
   </section>
 
@@ -332,6 +438,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
       <div class="label" id="cmeta"></div><ul id="clist"></ul>
       <button class="primary" id="cstart">Start</button>
     </div>
+    <div class="card pad" id="zhint"><div class="label">Da recuperare</div><p style="margin:8px 0 14px">Serie degli ultimi 28 giorni, dal muscolo che hai allenato meno. Toccane uno, qui o sul corpo, e compare l’allenamento.</p><div id="zlow"></div></div>
   </section>
 
   <section id="skill" hidden>
@@ -351,7 +458,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 
   <section id="dati" hidden>
-    <div class="head"><h2>Dati</h2><span class="label">Sul telefono</span></div>
+    <div class="head"><h2>Dati</h2><span class="label">Su questo dispositivo</span></div>
     <div class="grid">
       <div class="card wide"><div class="label">Serie per settimana</div><p class="read" id="bread" aria-live="polite"></p><div class="bars" id="bars"></div><div class="axis" id="baxis"></div></div>
       <div class="card wide"><div class="label">Andamento</div><div id="trend"></div></div>
@@ -365,6 +472,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
   </section>
 </main>
 
+<div class="rail" aria-hidden="true"><span class="label">Coach</span></div>
 <nav aria-label="Sezioni">
   <button data-tab="oggi" aria-current="true">Oggi</button><button data-tab="zone">Zone</button><button data-tab="skill">Skill</button><button data-tab="dati">Dati</button>
 </nav>
@@ -384,12 +492,12 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
       <form id="aiform"><input id="aiurl" type="url" placeholder="https://…workers.dev" aria-label="Indirizzo del Worker" autocapitalize="off" autocomplete="off"><input id="aikey" type="password" placeholder="Password del Worker" aria-label="Password del Worker" autocomplete="off"><button>Salva</button></form>
       <button type="button" class="ghost" id="aioff">Scollega</button>
     </details>
-  </div>
 <div class="over" id="picker" hidden>
   <div class="head"><h2>Quale esercizio?</h2><button id="pclose">Chiudi</button></div>
   <input id="pfind" type="search" placeholder="Cerca, anche in inglese" aria-label="Cerca un esercizio" autocomplete="off">
   <div id="plist"></div>
 </div>
+  </div>
 <div class="over" id="workout" hidden></div>
 <div class="over" id="info" hidden></div>
 <div class="over" id="edit" hidden></div>
@@ -399,7 +507,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 <script>
 /* versione: deve essere lo stesso numero di CACHE in sw.js */
-const VERSION=18;
+const VERSION=19;
 /* ---- impostazioni, solo su questo dispositivo ---- */
 /* colore, testo leggibile sopra */
 const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
@@ -452,6 +560,8 @@ function refresh(){
   $('#meta').textContent=`${plan.length} esercizi · circa ${plan.reduce((a,e)=>a+e.sets*2,0)+(S.warm?3:0)} min`;
   $('#days').replaceChildren(...PROGRAM.map(p=>{const b=el('button','',p.short);b.setAttribute('aria-pressed',p.id===id);b.onclick=()=>{chosen=p.id;refresh()};return b}));
   $('#plan').replaceChildren(...plan.map(exRow));
+  const zones=[...new Set(plan.flatMap(e=>INFO[e.name]?.[1]||[]))],tm=muscles(zones,'Muscoli di oggi'),wrap=el('div','tm');
+  wrap.append(tm.querySelector('svg'),tm.querySelector('.chips'));$('#tmus').replaceChildren(tm.querySelector('.label'),wrap);
   drawResume();
   drawGear();
   $('#streak').textContent=history_.length;extra();
@@ -459,7 +569,13 @@ function refresh(){
 }
 
 /* navigazione */
+/* iPad: c'e' spazio per tenere tutto aperto */
+const tablet=matchMedia('(min-width:700px) and (min-height:500px)');
+tablet.addEventListener('change',()=>refresh());
+/* chiude i pannelli aperti, tranne l'allenamento; falso se una correzione non salvata resta aperta */
+function closeOvers(){document.querySelectorAll('.over:not([hidden])>.head>button').forEach(b=>{if(!b.closest('#workout'))b.click()});return $('#edit').hidden}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  if(!closeOvers())return;
   document.querySelectorAll('nav button').forEach(n=>n.setAttribute('aria-current',n===b));
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==b.dataset.tab);
   document.querySelector('main').scrollTo(0,0);
@@ -505,7 +621,7 @@ function drawPaths(){
   $('#paths').replaceChildren(el('p','label intro','Ogni percorso è una scala. Raggiungi l\u2019obiettivo del passo e sali al successivo.'),chooser(),...paths().map(([name,steps],p)=>{
     if(SKILLS.includes(name)!==(kind==='cali'))return '';
     const k=reached(steps),end=k===steps.length,[n,goal,u]=steps[Math.min(k,steps.length-1)];
-    const d=el('details','card path');d.open=openPath===p;
+    const d=el('details','card path');d.open=tablet.matches||openPath===p;
     const s=el('summary');
     const top=el('div','ptop');top.append(el('b','',name),el('span','tag',end?'Completato':`Livello ${k+1} di ${steps.length}`));
     s.append(top,el('p','sub',GOALS[name]));
@@ -518,16 +634,16 @@ function drawPaths(){
     const train=(cls,label,n)=>{const b=el('button',cls,label);b.type='button';b.onclick=e=>{e.preventDefault();e.stopPropagation();begin([{...def(n),ladder:name}])};return b};
     s.append(train('train','Allena: '+n,n));
     s.append(el('span','more',d.open?'Chiudi ▴':'Vedi tutti i passi ▾'));
-    s.onclick=e=>{e.preventDefault();openPath=openPath===p?null:p;openStep=null;drawPaths()};
+    s.onclick=e=>{e.preventDefault();if(tablet.matches)return;openPath=openPath===p?null:p;openStep=null;drawPaths()};
     const list=el('ol','ladder');
     steps.forEach(([n,goal,u],i)=>{
-      const state=i<k?'done':i===k?'now':'next';
+      const state=i<k?'done':i===k?'now':'next',on=openPath===p&&openStep===i;
       const li=el('li',state),b=el('button','stepbtn');
       const txt=el('span');txt.append(el('b','',n),el('small','',(NEEDS[n]?'Serve: '+NEEDS[n]+' · ':'')+(state==='done'?'Fatto':`Obiettivo: ${amount(goal,u)}`+(best(n)?` · record ${best(n)}`:''))));
-      b.append(txt,el('span','act',openStep===i?'×':'+'));b.setAttribute('aria-label','Segna il record: '+n);
-      b.onclick=()=>{openStep=openStep===i?null:i;drawPaths()};
+      b.append(txt,el('span','act',on?'×':'+'));b.setAttribute('aria-label','Segna il record: '+n);
+      b.onclick=()=>{openStep=on?null:i;openPath=p;drawPaths()};
       li.append(el('span','num',state==='done'?'✓':i+1),b,tag(n)||'');
-      if(openStep===i){
+      if(on){
         const f=el('form','logbox'),inp=el('input'),ok=el('button','','Salva');
         inp.type='number';inp.inputMode='numeric';inp.value=best(n)||0;
         const bump=(sign)=>{const b=el('button','pm',sign>0?'+':String.fromCharCode(8722));b.type='button';b.setAttribute('aria-label',(sign>0?'Aumenta':'Diminuisci')+' il record');b.onclick=()=>{inp.value=Math.min(999,Math.max(0,(+inp.value||0)+sign*(u&&goal>15?5:1)))};return b};inp.min=0;inp.max=999;inp.required=true;inp.placeholder=u?'Secondi tenuti':'Ripetizioni fatte';inp.setAttribute('aria-label','Record per '+n);
@@ -742,6 +858,7 @@ function drawStats(){
   $('#zbars').replaceChildren(...Object.entries(zones).sort((a,b)=>b[1]-a[1]).map(([z,n])=>{
     const r=el('div','hbar'+(n?'':' zero')),t=el('span'),bar=el('i');bar.style.width=n/most*100+'%';t.append(bar);r.append(el('span','',z),t,el('b','',n));return r}));
 
+  $('#zlow').replaceChildren(...Object.entries(zones).sort((a,b)=>a[1]-b[1]).map(([z,n])=>{const r=el('button','hbar'+(n?'':' zero')),s=el('span'),bar=el('i');bar.style.width=n/most*100+'%';s.append(bar);r.append(el('span','',z),s,el('b','',n));r.setAttribute('aria-label',`${z}: ${n} serie. Aggiungi`);r.onclick=()=>toggle(z);return r}));
   const recs=[...new Set([...names,...Object.keys(records.best)])].map(n=>[n,best(n)]).filter(x=>x[1]).sort((a,b)=>a[0].localeCompare(b[0],'it'));
   $('#recs').replaceChildren(...(recs.length?recs.map(([n,v])=>row(n,amount(v,timed(n)?'s':''))):[row('Ancora nessun record','—')]));
 }
@@ -1096,10 +1213,10 @@ function showSet(made){
     <h2>${e.name}</h2><p class="label">${NEEDS[e.name]?'Serve: '+NEEDS[e.name]+'. ':''}${e.tip}</p>
     <div class="dots" aria-label="Serie ${w.set+1} di ${e.sets}">${Array.from({length:e.sets},(_,i)=>`<i class="${i<w.set?'on':i===w.set?'now':''}"></i>`).join('')}</div>
     <p class="label" style="margin-top:8px">Serie ${w.set+1} di ${e.sets}</p>
-    <div class="card how"><b><span class="red">1.</span> ${e.unit?'Quanti secondi hai tenuto?':'Quante ne hai fatte?'}</b>${made!==undefined&&S.trim?`<p id="trimmed">Ho già tolto ${S.trim} secondi per il ritorno al telefono.</p>`:''}
+    <div class="asks"><div class="card how"><b><span class="red">1.</span> ${e.unit?'Quanti secondi hai tenuto?':'Quante ne hai fatte?'}</b>${made!==undefined&&S.trim?`<p id="trimmed">Ho già tolto ${S.trim} secondi per il ritorno al telefono.</p>`:''}
       <div class="step"><button id="less" aria-label="Meno">−</button><b id="n">${n}</b><button id="more" aria-label="Più">+</button></div></div>
     <div class="card how"><b><span class="red">2.</span> Com'è andata?</b>
-      <div class="effort">${EFFORT.map(([v,l])=>`<button aria-pressed="false" data-v="${v}">${l}</button>`).join('')}</div></div>
+      <div class="effort">${EFFORT.map(([v,l])=>`<button aria-pressed="false" data-v="${v}">${l}</button>`).join('')}</div></div></div>
     <button class="primary" id="ok" disabled style="opacity:.4">Prima rispondi al punto 2</button>`;
   $('#quit').onclick=quit;
   box.querySelector('h2').append(tag(e.name)||'');
@@ -1162,8 +1279,8 @@ function warmup(list,i=0){
   stopWork();
   const m=list[i],end=Date.now()+30000,next=()=>warmup(list,i+1);
   box.innerHTML=head(`Riscaldamento ${i+1}/${list.length}`)+`<h2>${m.name}</h2><p class="hint">${m.how}</p>
-    <div class="card work" id="wplayer"></div><div class="clock" id="clock">30</div><p class="label" style="text-align:center">secondi</p>
-    <button class="primary" id="wnext">Avanti</button><button class="ghost" id="wskip">Salta il riscaldamento</button>`;
+    <div class="duo pair"><div class="card work" id="wplayer"></div><div class="time"><div class="clock" id="clock">30</div><p class="label" style="text-align:center">secondi</p></div>
+    <button class="primary" id="wnext">Avanti</button><button class="ghost" id="wskip">Salta il riscaldamento</button></div>`;
   $('#quit').onclick=quit;$('#wnext').onclick=next;$('#wskip').onclick=countdown;box.scrollTop=0;
   timer=setInterval(()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));$('#clock').textContent=left;if(!left){beep(990,.3);navigator.vibrate?.(200);next()}},250);
   stopPose=player($('#wplayer'),m.key);
@@ -1181,10 +1298,10 @@ function upNext(){
 }
 /* corpo con in evidenza i muscoli dell'esercizio */
 function paintBody(root,zones){root.querySelectorAll('[data-z]').forEach(g=>g.setAttribute('fill',zones.includes(g.dataset.z)?'var(--red)':'#555'))}
-function muscles(name){
-  const zones=INFO[name]?.[1]||[],c=el('div','card muscles'),chips=el('div','chips');
+function muscles(name,title='Muscoli al lavoro'){
+  const zones=Array.isArray(name)?name:INFO[name]?.[1]||[],c=el('div','card muscles'),chips=el('div','chips');
   c.innerHTML=`<svg viewBox="0 0 300 342" aria-hidden="true">${$('#body').innerHTML}</svg>`;paintBody(c,zones);
-  chips.append(...zones.map(z=>el('span','tag',z)));c.prepend(el('div','label','Muscoli al lavoro'),chips);return c;
+  chips.append(...zones.map(z=>el('span','tag',z)));c.prepend(el('div','label',title),chips);return c;
 }
 /* esecuzione: l'omino si muove mentre ti alleni */
 function work(){
@@ -1331,7 +1448,9 @@ async function ask(t,shown){
   busy=false;
 }
 say('Ciao. Cosa ti serve oggi?');
-$('#quick').append(...['Creami un allenamento','Ho 20 minuti','Mi fa male il polso','Sono in stallo'].map(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>ask(k);return b}));
+const QUICK=['Creami un allenamento','Ho 20 minuti','Mi fa male il polso','Sono in stallo'];
+$('#quick').append(...QUICK.map(k=>Object.assign(el('button','',k),{onclick:()=>ask(k)})));
+$('#coq').append(...QUICK.map(k=>Object.assign(el('button','',k),{onclick:()=>{openCoach();ask(k)}})));
 $('#quick').prepend(Object.assign(el('button','','Come si fa…?'),{onclick:openPicker}));
 $('#ask').onsubmit=e=>{
   e.preventDefault();const t=$('#q').value.trim();if(!t||busy)return;
@@ -1562,11 +1681,11 @@ function openInfo(name){
   const [key,zones,how,why]=d,o=$('#info');
   stopInfo();
   o.innerHTML=`<div class="head"><span class="label">Come si fa</span><button id="iclose">Chiudi</button></div>
-    <h2></h2><p class="label" id="ineed"></p>
+    <h2></h2><p class="label" id="ineed"></p><div class="sheet">
     <div class="card" style="margin-top:12px"><div id="iplayer"></div><p class="label" style="text-align:center;margin-top:8px">${POSES[key].length>1?'Movimento':'Tieni la posizione'}</p></div>
     <div class="card" style="margin-top:10px"><div class="label">Esecuzione</div><p id="ihow"></p></div>
     <div class="card" style="margin-top:10px"><div class="label">A cosa aiuta</div><p id="iwhy"></p><div class="chips" id="izones"></div>
-      <svg viewBox="0 0 300 342" style="margin-top:12px">${$('#body').innerHTML}</svg></div>`;
+      <svg viewBox="0 0 300 342" style="margin-top:12px">${$('#body').innerHTML}</svg></div></div>`;
   o.querySelector('h2').textContent=name;$('#ihow').textContent=how;$('#iwhy').textContent=why;
   $('#ineed').textContent=NEEDS[name]?'Serve: '+NEEDS[name]:'Non serve nulla';
   $('#izones').append(...zones.map(z=>el('span','tag',z)));
@@ -1577,7 +1696,9 @@ function openInfo(name){
 function closeInfo(){stopInfo();$('#info').hidden=true}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-info]');if(b){e.preventDefault();openInfo(b.dataset.info)}});
 
-$('#buddy').onclick=()=>{$('#coach').hidden=false;$('#buddy').hidden=true;playFig()};
+function openCoach(){if(!$('#plist').childElementCount)drawPicker();$('#coach').hidden=false;$('#buddy').hidden=true;playFig()}
+/* su iPad il pallino resta in vista: un secondo tocco chiude */
+$('#buddy').onclick=()=>$('#coach').hidden?openCoach():$('#cclose').click();
 $('#cclose').onclick=()=>{stopFig();$('#coach').hidden=true;$('#buddy').hidden=false};
 /* da che lato entra la scheda */
 const ORDER=['oggi','zone','skill','dati'];
@@ -1620,16 +1741,18 @@ function drawSettings(){
   const vtext=el('p','',versionText()),vb=el('button','ghost',latestV>VERSION?'Aggiorna adesso':'Controlla aggiornamenti');
   vb.onclick=async()=>{if(latestV>VERSION){updateApp();return}vb.disabled=true;vb.textContent='Controllo…';await checkVersion();drawSettings()};
   const reset=el('button','ghost','Ripristina impostazioni');reset.onclick=()=>{if(confirm('Riportare le impostazioni a quelle iniziali? Gli allenamenti non si toccano.')){S={...DEFAULTS};setOption('accent',S.accent)}};
-  o.replaceChildren(top,card('Colore dell’app',colors),
+  const cols=el('div','cols');cols.append(card('Colore dell’app',colors),
     card('Badge',list(sw('badges','Mostra i badge'),...(S.badges?[sw('shine','Riflessi','La luce che scorre sul metallo')]:[])),...metal),
     card('Allenamento',list(sw('warm','Riscaldamento'),sw('sound','Suoni'),...(S.sound?[sw('voice','Voce','Conta i secondi nelle tenute')]:[]),sw('party','Festa a fine serie'),sw('auto','Reagisci agli stalli','Cambia le serie se sei fermo e propone la settimana leggera')),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
     card('Tenute',el('p','hint','Tempo per metterti in posizione'),chips('prep',PREPS),el('p','hint','Secondi da togliere per tornare al telefono'),chips('trim',TRIMS)),
     pushCard(),
     card('Aspetto',list(sw('motion','Animazioni'),sw('grid','Puntini sullo sfondo'),sw('version','Versione in alto','Se c’è un aggiornamento compare comunque'))),
-    card('Versione',vtext,vb),reset);
+    card('Versione',vtext,vb));
+  o.replaceChildren(top,cols,reset);
   o.scrollTop=at;
 }
 $('#tune').onclick=()=>{
+  if(!closeOvers())return;
   pushNote='';drawSettings();$('#settings').hidden=false;$('#settings').scrollTop=0;
   if(push.on)pushCall({action:'key'}).then(drawSettings,()=>{});
 };
