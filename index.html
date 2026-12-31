@@ -128,11 +128,9 @@ h2 .info{margin-left:8px}
 #coach{z-index:8}
 #buddy{position:fixed;z-index:7;top:calc(10px + env(safe-area-inset-top));left:calc(50% - 21px);width:42px;height:42px;padding:0;border:0;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;gap:7px;animation:float 3.2s ease-in-out infinite}
 #buddy:before{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px dotted #e0202a77;animation:spin 14s linear infinite}
-#buddy i{width:6px;height:9px;border-radius:50%;background:#fff;animation:blink 4s infinite,look 9s infinite}
+#buddy i{width:6px;height:9px;border-radius:50%;background:#fff;animation:blink 4s infinite;translate:var(--ex,0px) var(--ey,0px);transition:translate .55s cubic-bezier(.45,0,.25,1)}
 #buddy:active{transform:scale(.9)}
 /* occhi: si guardano intorno, seguono il tocco, ridono quando esulta */
-@keyframes look{0%,18%,100%{translate:0}22%,34%{translate:-4px 0}40%,52%{translate:4px 0}58%,66%{translate:0 -3px}72%{translate:0}84%,90%{translate:2px 3px}}
-#buddy.watch i{animation:blink 4s infinite;translate:var(--ex) var(--ey);transition:translate .18s}
 #buddy.yay{animation:cheer 1.6s cubic-bezier(.3,.7,.4,1)}
 #buddy.yay i{animation:none;width:10px;height:6px;border-radius:10px 10px 0 0;background:none;border:3px solid #fff;border-bottom:0}
 @keyframes cheer{0%{translate:0;scale:1}12%{translate:0 4px;scale:1.15 .85}30%{translate:0 -2px;scale:1.45;rotate:-14deg}48%{scale:1.3;rotate:14deg}64%{scale:1.4;rotate:-8deg}80%{translate:0 4px;scale:1.1 .92;rotate:0deg}100%{translate:0;scale:1}}
@@ -1053,11 +1051,20 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 syncNow();
 
 /* ---- il pallino guarda dove tocchi ed esulta a fine serie ---- */
-const buddy=$('#buddy');let watching=0,cheering=0;
+const buddy=$('#buddy');let watching=0,cheering=0,glance=0;
+function gaze(x,y){buddy.style.setProperty('--ex',x.toFixed(1)+'px');buddy.style.setProperty('--ey',y.toFixed(1)+'px')}
+/* quando non tocchi niente si guarda intorno, sempre con lo stesso movimento morbido */
+const GLANCES=[[0,0],[-3.5,0],[0,0],[3.5,0],[0,-2.5],[0,0],[2,2.5]];
+function wander(){
+  clearTimeout(watching);
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)gaze(...GLANCES[glance++%GLANCES.length]);
+  watching=setTimeout(wander,1700);
+}
+wander();
 document.addEventListener('pointerdown',e=>{
   const r=buddy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy)||1;
-  buddy.style.setProperty('--ex',(dx/d*4).toFixed(1)+'px');buddy.style.setProperty('--ey',(dy/d*4).toFixed(1)+'px');
-  buddy.classList.add('watch');clearTimeout(watching);watching=setTimeout(()=>buddy.classList.remove('watch'),1400);
+  gaze(dx/d*3.5,dy/d*3.5);
+  clearTimeout(watching);watching=setTimeout(wander,1800);
 });
 /* big: allenamento finito, festa più grande */
 function cheer(big){
