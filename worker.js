@@ -19,17 +19,35 @@ function clean(d) {
     && h.sets.every(s => typeof s?.name === 'string' && num(s.reps) && num(s.effort)));
   const r = d?.records || {};
   return { history, records: {
-    best: Object.fromEntries(Object.entries(r.best || {}).filter(([, v]) => num(v))),
-    days: (Array.isArray(r.days) ? r.days : []).filter(num) } };
+    best: nums(r.best),
+    days: (Array.isArray(r.days) ? r.days : []).filter(num),
+    at: nums(r.at),       // quando un record è stato segnato
+    gone: nums(r.gone) } }; // allenamenti cancellati e quando
 }
 
-/* unione: nessun allenamento si perde, per i record vale il migliore */
+const nums = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => num(v)));
+const stamp = h => num(h.edited) ? h.edited : 0;
+
+/* per ogni voce tiene il momento più recente */
+function latest(a, b) {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = Math.max(out[k] || 0, v);
+  return out;
+}
+
+/* unione (uguale nell'app): fra due versioni dello stesso allenamento vale l'ultima modifica, i cancellati restano fuori.
+   Per i record vale l'ultimo segnato; se non si sa quando, il migliore */
 function merge(a, b) {
-  const byDate = new Map([...a.history, ...b.history].map(h => [h.date, h]));
-  const best = new Map();
-  for (const [k, v] of [...Object.entries(a.records.best), ...Object.entries(b.records.best)]) best.set(k, Math.max(best.get(k) || 0, v));
-  return { history: [...byDate.values()].sort((x, y) => x.date - y.date),
-    records: { best: Object.fromEntries(best), days: [...new Set([...a.records.days, ...b.records.days])] } };
+  const gone = latest(a.records.gone, b.records.gone), at = latest(a.records.at, b.records.at);
+  const byDate = new Map(), best = new Map();
+  for (const h of [...a.history, ...b.history]) {
+    const o = byDate.get(h.date);
+    if (!o || stamp(h) > stamp(o)) byDate.set(h.date, h);
+  }
+  for (const r of [a.records, b.records]) for (const [k, v] of Object.entries(r.best))
+    if ((r.at[k] || 0) === (at[k] || 0)) best.set(k, Math.max(best.get(k) || 0, v));
+  return { history: [...byDate.values()].filter(h => !(gone[h.date] >= stamp(h))).sort((x, y) => x.date - y.date),
+    records: { best: Object.fromEntries(best), days: [...new Set([...a.records.days, ...b.records.days])], at, gone } };
 }
 
 async function same(a, b) {
@@ -39,13 +57,23 @@ async function same(a, b) {
 }
 
 function system(ctx) {
+  /* una riga solo se il dato c'è */
+  const line = (label, v, max, len, sep = '; ') => { const l = list(v, max, len); return l.length ? [label + ': ' + l.join(sep) + '.'] : []; };
+  const sessions = list(ctx.sessions, 8, 600);
   return [
     'Sei il coach di DOT, un\'app di calisthenics da fare a casa. Rispondi in italiano, in modo breve e concreto, senza tabelle né markdown.',
     'Non sei un medico: se c\'è dolore forte o che continua, di\' di fermarsi e sentire un professionista.',
     'Non chiedere dati personali.',
     'Attrezzatura: ' + (ctx.gear === 'nulla' ? 'nessuna, solo il corpo.' : 'oggetti di casa (sedia, tavolo, zaino, muro).'),
     'Esercizi disponibili: ' + list(ctx.exercises, 80, 60).join('; ') + '.',
-    'Ultimi allenamenti: ' + (list(ctx.recent, 30, 120).join('; ') || 'nessuno') + '.',
+    sessions.length ? 'Ultimi allenamenti, dal più recente:\n' + sessions.join('\n')
+      : 'Ultimi allenamenti: ' + (list(ctx.recent, 30, 120).join('; ') || 'nessuno') + '.',
+    ...line('Record', ctx.records, 60, 80),
+    ...line('Prossimo allenamento previsto', ctx.plan, 10, 80),
+    ...line('Esercizi fermi da almeno 3 allenamenti', ctx.stalls, 20, 60),
+    ...line('Settimana', [ctx.week], 1, 60),
+    ...line('Oggi va rispettato', ctx.today, 5, 200),
+    'Usa questi dati quando servono e cita i numeri giusti. Se non bastano per rispondere, dillo.',
     'Se proponi un allenamento, usa solo esercizi disponibili, scritti identici, e chiudi la risposta con una riga:',
     'ALLENAMENTO: nome; nome; nome'
   ].join('\n');
@@ -86,7 +114,7 @@ export default {
     let body;
     try {
       const raw = await request.text();
-      if (raw.length > 20000) return reply(413, { error: 'troppo' });
+      if (raw.length > 40000) return reply(413, { error: 'troppo' });
       body = JSON.parse(raw);
     } catch { return reply(400, { error: 'richiesta' }); }
     const messages = (Array.isArray(body?.messages) ? body.messages : []).slice(-8)
