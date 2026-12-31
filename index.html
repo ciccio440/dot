@@ -221,6 +221,8 @@ html.calm *,html.calm *:before{animation:none!important;transition:none!importan
 .srow select{flex:1;min-width:0}.srow button{flex:none;width:42px;height:42px;padding:0}
 #resume,#lightcard{margin-bottom:12px;border-color:var(--red)}
 .clock.prep{color:var(--red)}
+.wwhy{margin:8px 0 4px}.wwhy small{color:var(--mute);font-size:12px}.whow{font-size:15px}
+.ease{margin-top:8px;padding:10px 14px;border-radius:16px;background:#1f1f1f;font-size:13px}.ease b{color:var(--red)}
 /* coach: scelta dell'esercizio da farsi spiegare */
 #picker{z-index:9}#pfind{width:100%;font-size:16px}#plist .card{margin-top:10px;padding:14px 18px}
 .prow{display:block;width:100%;padding:11px 0;border:0;border-bottom:1px dotted var(--line);border-radius:0;background:none;text-align:left;text-transform:none;letter-spacing:0;font-size:14px}
@@ -356,7 +358,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
   .upnext h2{font-size:28px}.upnext svg{max-width:none}.upnext .hint{font-size:14px}
   .muscles svg{display:block;width:100%;max-width:380px;max-height:34vh;margin:auto}
   .duo.pair{grid-template-areas:"what what" "time time" "go skip";grid-template-rows:auto 1fr auto}.duo.pair>.ghost{grid-area:skip;margin:0}
-  .pair .work svg{max-height:40vh}
+  .pair .work svg{max-height:34vh}
   #goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin-top:14px}#goals .goal{margin:0}
   #go,#ok,#home{padding:22px;font-size:16px}
   #workout:has(.asks),#workout:has(#adv){padding-left:max(32px,calc(50% - 440px));padding-right:max(32px,calc(50% - 440px))}
@@ -392,7 +394,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 }
 /* iPad mini in orizzontale: meno alto */
 @media (min-width:1000px) and (min-height:500px) and (max-height:790px) and (orientation:landscape){
-  #planname{font-size:30px}#plan li.row{padding:3px 0}#start{padding:16px}#coq button{padding:9px}#body{max-height:54vh}.tm svg{max-height:28vh}
+  #planname{font-size:30px}#plan li.row{padding:3px 0}#start{padding:16px}#coq button{padding:9px}#body{max-height:54vh}.tm svg{max-height:28vh}.pair .work svg{max-height:42vh}
 }
 </style>
 </head>
@@ -509,7 +511,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 <script>
 /* versione: deve essere lo stesso numero di CACHE in sw.js */
-const VERSION=20;
+const VERSION=21;
 /* ---- impostazioni, solo su questo dispositivo ---- */
 /* colore, testo leggibile sopra */
 const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
@@ -559,7 +561,7 @@ function refresh(){
   drawAdapt();$('#start').disabled=!plan.length;$('#start').textContent=plan.length?'Start':'Oggi riposa';
   $('#planname').textContent=PROGRAM.find(p=>p.id===id).name;
   $('#planlabel').textContent=chosen?'Allenamento scelto da te':history_.some(h=>h.plan&&!h.part&&day(h.date)===day(Date.now()))?'Prossimo allenamento':'Allenamento di oggi';
-  $('#meta').textContent=`${plan.length} esercizi · circa ${plan.reduce((a,e)=>a+e.sets*2,0)+(S.warm?3:0)} min`;
+  $('#meta').textContent=`${plan.length} esercizi · circa ${plan.reduce((a,e)=>a+e.sets*2,0)+(S.warm&&plan.length?warmMin(plan):0)} min`;
   $('#days').replaceChildren(...PROGRAM.map(p=>{const b=el('button','',p.short);b.setAttribute('aria-pressed',p.id===id);b.onclick=()=>{chosen=p.id;refresh()};return b}));
   $('#plan').replaceChildren(...plan.map(exRow));
   const zones=[...new Set(plan.flatMap(e=>INFO[e.name]?.[1]||[]))],tm=muscles(zones,'Muscoli di oggi'),wrap=el('div','tm');
@@ -1262,27 +1264,80 @@ function ring(title,sec,sub,button,next){
   };
   timer=setInterval(tick,250);tick();
 }
-/* riscaldamento: mezzo minuto a movimento, scelto in base a cio' che si allena */
+/* ---- riscaldamento: nasce dagli esercizi che stai per fare ----
+   Parti del corpo: w polsi, s spalle, c scapole, g gomiti, h anche, k ginocchia, a caviglie, f femorali, b schiena, t tronco */
+const PARTS={w:'Polsi',s:'Spalle',c:'Scapole',g:'Gomiti',h:'Anche',k:'Ginocchia',a:'Caviglie',f:'Femorali',b:'Schiena',t:'Tronco'};
+/* cosa carica ogni esercizio: maiuscola = tanto */
+const LOADS={
+  'Piegamenti classici':'WCGs','Piegamenti al muro':'wcg','Piegamenti inclinati':'wCgs','Piegamenti larghi':'WCGs','Piegamenti a diamante':'WcGs','Piegamenti archer':'WCGS','Piegamento a un braccio':'WCGSt',
+  'Pike push-up':'WSCGFa','Verticale al muro':'WSCFt','Verticale libera':'WSCFt','Piegamenti in verticale':'WSCGF','Dip su sedia':'wSCG','Plank':'sTc','Estensioni a terra':'wGs',
+  'Planche lean':'WSCgt','Planche raccolta':'WSCGT','Planche raccolta avanzata':'WSCGT','Planche divaricata':'WSCGT','Planche':'WSCGT',
+  'Appoggio a terra':'WCs','L-sit raccolto':'WChT','L-sit a una gamba':'WCHFt','L-sit':'WCHFt','V-sit':'WCHFT',
+  'Hollow hold':'Tbh','Hollow rock':'Tbh','Leg raise a terra':'THb','V-up':'THFb','Superman':'Bts','Superman con trazione':'BCs','Angeli proni':'SCb','Bird dog':'Btw',
+  'Ponte glutei':'Fhb','Ponte a una gamba':'FHb','Squat':'KHA','Affondi indietro':'KHa','Split squat':'KHa','Split squat bulgaro':'KHA','Pistol assistito':'KHAf','Pistol squat':'KHAf',
+  'Calf raise':'Ak','Calf raise a una gamba':'Ak','Nordic curl assistito':'FKb','Rematore con zaino':'CGBf','Rematore sotto il tavolo':'CGs','Rematore al tavolo a gambe tese':'CGsb',
+  'Curl con zaino':'Gw','Curl con asciugamano':'Gw','Curl contro la gamba':'Gw','Tenuta con zaino':'wg','Strizzata di asciugamano':'Wg','Apri e chiudi le mani':'Wg'
+};
+/* p: parte; min: quanto carico serve perche' il movimento valga la pena; wrist: appoggia sui polsi; roomy: chiede spazio.
+   L'ordine e' quello in cui si fanno: prima si scioglie, poi si carica piano */
 const WARM=[
-  {name:'Alzate delle braccia',key:'armraise',how:'Alza le braccia avanti e riabbassale, ogni volta un po\u2019 più in alto. Poi fai cerchi larghi con le spalle.',zones:['Spalle'],on:u=>u.arms},
-  {name:'Mani e polsi',key:'hands',how:'Apri e chiudi le mani, poi gira piano i polsi nei due sensi.',zones:[],wrist:true,on:u=>u.arms},
-  {name:'Polsi a quattro zampe',key:'rock4',how:'Mani a terra sotto le spalle. Porta piano le spalle oltre le mani e torna indietro.',zones:[],wrist:true,on:u=>u.wrist},
-  {name:'Piegamenti al muro',key:'wall',how:'Lenti e facili, per scaldare petto e gomiti.',zones:['Petto','Tricipiti'],wrist:true,on:u=>u.push},
-  {name:'Squat lenti',key:'squat',how:'Scendi solo fin dove è comodo, talloni a terra.',zones:['Quadricipiti'],on:u=>u.legs},
-  {name:'Ponte lento',key:'bridge',how:'Alza il bacino, stringi i glutei un secondo e scendi piano.',zones:['Glutei','Femorali'],on:u=>u.legs||u.back}
+  {name:'Cerchi con i polsi',key:'hands',p:'w',min:1,how:'Apri e chiudi le mani, poi gira piano i polsi nei due sensi.'},
+  {name:'Cerchi con le braccia',key:'armcircle',p:'s',min:2,zones:['Spalle'],how:'Cerchi lenti, sempre più larghi. Metà in avanti e metà indietro.'},
+  {name:'Piega e stendi i gomiti',key:'elbows',p:'g',min:2,zones:['Bicipiti'],how:'Porta le mani alle spalle e distendi del tutto, girando i palmi. Senza scatti.'},
+  {name:'Gatto e mucca',key:'cat',p:'b',min:1,wrist:true,how:'A quattro zampe: inarca la schiena, poi arrotondala. Segui il respiro.'},
+  {name:'Slanci della gamba',key:'legswing',p:'h',min:2,roomy:true,how:'Una mano al muro. Slancia avanti e indietro senza forzare. A metà cambia gamba.'},
+  {name:'Inchini a gambe tese',key:'hinge',p:'f',min:2,zones:['Femorali'],how:'Schiena dritta, porta il bacino indietro finché senti tirare appena dietro le cosce, poi torna su. Sempre in movimento, senza restare in fondo.'},
+  {name:'Ginocchio oltre la punta',key:'ankle',p:'a',min:2,how:'In affondo a terra, porta il ginocchio avanti con il tallone giù. A metà cambia lato.'},
+  {name:'Squat lenti',key:'squat',p:'k',min:2,zones:['Quadricipiti','Glutei'],how:'Tre secondi per scendere, solo fin dove è comodo. Talloni a terra.'},
+  {name:'Polsi a quattro zampe',key:'rock4',p:'w',min:2,wrist:true,how:'Mani a terra sotto le spalle. Porta piano le spalle oltre le mani e torna. È qui che i tendini si abituano al carico.'},
+  {name:'Polsi, dita verso di te',key:'wristback',p:'w',min:6,wrist:true,how:'A quattro zampe, dita verso le ginocchia. Siediti piano indietro, senza dolore.'},
+  {name:'Piegamenti di scapole',key:'scap',p:'c',min:2,wrist:true,zones:['Petto'],how:'Braccia sempre tese, anche con le ginocchia a terra. Avvicina le scapole, poi spingi via il pavimento.'},
+  {name:'Dal plank alla V',key:'pikewalk',p:'s',min:2,wrist:true,roomy:true,zones:['Spalle'],how:'Dal plank alto spingi i fianchi in su, testa tra le braccia. In cima abbassa un tallone alla volta: scioglie dietro le cosce e i polpacci.'},
+  {name:'Braccio e gamba opposti',key:'bird',p:'t',min:3,wrist:true,zones:['Lombari'],how:'A quattro zampe allunga braccio e gamba opposti, bacino fermo.'}
 ];
-function warmList(){
-  const zones=new Set(cur.flatMap(e=>INFO[e.name]?.[1]||[])),has=(...z)=>z.some(x=>zones.has(x)),sore=adaptNow().sore;
-  const u={arms:has('Petto','Spalle','Tricipiti','Bicipiti','Avambracci','Dorsali'),push:has('Petto'),legs:has('Quadricipiti','Glutei','Femorali','Polpacci'),back:has('Lombari','Addome'),wrist:cur.some(e=>WRIST.has(e.name))};
-  return WARM.filter(m=>m.on(u)&&!m.zones.some(z=>sore.includes(z))&&!(m.wrist&&sore.includes('Polsi')));
+const MARCH={name:'Marcia sul posto',key:'march',how:'Ginocchia alte e braccia sciolte. Serve a scaldare tutto il corpo.',secs:40};
+/* avvicinamento: una versione facile dell'esercizio, subito prima di farlo */
+const EASE=[
+  [['Piegamenti classici','Piegamenti larghi','Piegamenti inclinati'],'wall','6 piegamenti lenti al muro'],
+  [['Piegamenti a diamante','Piegamenti archer','Piegamento a un braccio'],'push','4 piegamenti classici lenti, senza fatica'],
+  [['Pike push-up'],'pike','5 pike lenti, scendendo solo a metà'],
+  [['Verticale al muro','Verticale libera'],'pikeshrug','A V rovesciata e braccia tese, spingi le spalle verso le orecchie 8 volte'],
+  [['Piegamenti in verticale'],'pike','5 pike push-up lenti'],
+  [['Dip su sedia'],'dip','5 mezzi dip, spalle lontane dalle orecchie'],
+  [['Estensioni a terra'],'ext','5 estensioni con le ginocchia a terra'],
+  [['Planche lean','Planche raccolta','Planche raccolta avanzata','Planche divaricata','Planche'],'lean','3 volte 5 secondi, con le spalle appena oltre le mani'],
+  [['Appoggio a terra','L-sit raccolto','L-sit a una gamba','L-sit','V-sit'],'support','3 spinte da 5 secondi, con i talloni a terra'],
+  [['Squat'],'squat','6 squat lenti, con una pausa in basso'],
+  [['Affondi indietro','Split squat','Split squat bulgaro'],'split','5 discese a metà per gamba'],
+  [['Pistol assistito','Pistol squat'],'pistolA','3 discese per gamba, tenendoti allo stipite'],
+  [['Ponte a una gamba','Nordic curl assistito'],'bridge','8 ponti lenti con due gambe'],
+  [['Calf raise a una gamba'],'calf','8 salite lente con due piedi'],
+  [['Rematore con zaino'],'rowbag','8 tirate con lo zaino quasi vuoto'],
+  [['Rematore sotto il tavolo','Rematore al tavolo a gambe tese'],'pull','A pancia in giù, 8 volte: gomiti indietro e scapole strette'],
+  [['Curl con zaino'],'curlbag','8 curl con lo zaino quasi vuoto']
+];
+const easeOf=n=>EASE.find(x=>x[0].includes(n));
+/* somma il carico di tutti gli esercizi e sceglie i movimenti che servono di piu' */
+function warmList(list=cur){
+  if(!list.length)return [];
+  const a=adaptNow(),load={},why={};
+  list.forEach(e=>[...LOADS[e.name]||''].forEach(c=>{const p=c.toLowerCase();load[p]=(load[p]||0)+(c===p?1:2);(why[p]??=[]).push([c===p?1:2,e.name])}));
+  const ok=m=>!(m.zones||[]).some(z=>a.sore.includes(z))&&!((m.wrist||m.p==='w')&&a.sore.includes('Polsi'))&&!(m.roomy&&a.space);
+  /* cio' che un esercizio carica o tira tanto ha sempre almeno un movimento, anche se serve solo a quello (le cosce nel pike) */
+  const some=WARM.filter(m=>load[m.p]&&ok(m)),much=some.filter(m=>load[m.p]>=m.min),can=much.length>2?much:some,must=new Set(can.filter(m=>m.p!=='t'&&list.some(e=>(LOADS[e.name]||'').includes(m.p.toUpperCase()))&&can.find(x=>x.p===m.p)===m));
+  const chosen=new Set([...can].sort((x,y)=>must.has(y)-must.has(x)||(load[y.p]-y.min)-(load[x.p]-x.min)).slice(0,a.short?5:7));
+  const moves=WARM.filter(m=>chosen.has(m)).map(m=>({...m,secs:30,part:PARTS[m.p],why:[...new Set(why[m.p].sort((x,y)=>y[0]-x[0]).map(x=>x[1]))].slice(0,2)}));
+  const first=list[0].name,ease=easeOf(first);
+  return [...(a.short?[]:[MARCH]),...moves,...(ease?[{name:'Prova leggera',key:ease[1],how:ease[2]+'.',secs:30,part:'Avvicinamento',why:[first]}]:[])];
 }
+const warmMin=list=>Math.round(warmList(list).reduce((n,m)=>n+m.secs,0)/60);
 function warmup(list,i=0){
-  if(i>=list.length){countdown();return}
+  if(i>=list.length){if(list.length)w.warmed=true;countdown();return}
   stopWork();
-  const m=list[i],end=Date.now()+30000,next=()=>warmup(list,i+1);
-  box.innerHTML=head(`Riscaldamento ${i+1}/${list.length}`)+`<h2>${m.name}</h2><p class="hint">${m.how}</p>
-    <div class="duo pair"><div class="card work" id="wplayer"></div><div class="time"><div class="clock" id="clock">30</div><p class="label" style="text-align:center">secondi</p></div>
-    <button class="primary" id="wnext">Avanti</button><button class="ghost" id="wskip">Salta il riscaldamento</button></div>`;
+  const m=list[i],end=Date.now()+m.secs*1000,next=()=>warmup(list,i+1);
+  box.innerHTML=head(`Riscaldamento ${i+1}/${list.length}`)+`<h2>${m.name}</h2>${m.part?`<p class="wwhy"><span class="tag">${m.part}</span> <small>per ${m.why.join(' e ')}</small></p>`:''}<p class="whow">${m.how}</p>
+    <div class="duo pair"><div class="card work" id="wplayer"></div><div class="time"><div class="clock" id="clock">${m.secs}</div><p class="label" style="text-align:center">secondi</p></div>
+    <button class="primary" id="wnext">Avanti</button><button class="ghost" id="wskip">Salta il riscaldamento</button></div><p class="hint" style="margin-top:8px;text-align:center">Se fa male, passa avanti.</p>`;
   $('#quit').onclick=quit;$('#wnext').onclick=next;$('#wskip').onclick=countdown;box.scrollTop=0;
   timer=setInterval(()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));$('#clock').textContent=left;if(!left){beep(990,.3);navigator.vibrate?.(200);next()}},250);
   stopPose=player($('#wplayer'),m.key);
@@ -1294,6 +1349,9 @@ function upNext(){
   const e=cur[w.ex],key=INFO[e.name]?.[0],c=el('div','card upnext'),h=el('h2','',e.name),fig=el('div'),t=el('p','target'),then=cur[w.ex+1];
   h.append(tag(e.name)||'');t.append(`Serie ${w.set+1} di ${e.sets} · `,el('b','',amount(e.goal,e.unit?'s':'')));
   c.append(el('div','label',w.set?'Ancora':'Prossimo esercizio'),h,t,fig,el('p','hint',(NEEDS[e.name]?`Serve: ${NEEDS[e.name]}. `:'')+(e.unit?`Avrai ${S.prep} secondi per metterti in posizione. `:'')+e.tip));
+  /* prima serie di un esercizio: due movimenti leggeri mentre riposi, se non li hai appena fatti */
+  const ease=S.warm&&!w.set&&!(w.warmed&&!w.ex)&&easeOf(e.name);
+  if(ease)c.append(Object.assign(el('p','ease'),{innerHTML:`<b>Prima, leggero:</b> ${ease[2].charAt(0).toLowerCase()+ease[2].slice(1)}.`}));
   if(then)c.append(el('p','hint','Poi: '+then.name));
   box.querySelector('.ring').classList.add('small');$('#skip').before(c);$('#skip').after(muscles(e.name));
   if(key)stopPose=player(fig,key);
@@ -1484,6 +1542,17 @@ const PRONE=pose('160 112 144 118 98 120 166 120 186 120 68 120 40 120');
 const BRIDGE=pose('40 114 56 118 100 120 78 122 98 122 130 86 140 122');
 const POSES={
   armraise:[pose('100 20 100 36 100 74 104 56 110 75 101 98 100 122'),pose('100 20 100 36 100 74 120 38 139 34 101 98 100 122')],
+  march:[pose('100 20 100 36 100 74 112 54 120 42 120 80 116 104 90 55 84 72 101 98 100 122'),pose('100 20 100 36 100 74 90 55 84 72 101 98 100 122 112 54 120 42 120 80 116 104')],
+  armcircle:[pose('100 28 100 44 100 80 105 64 108 83 101 101 100 122'),pose('100 28 100 44 100 80 116 32 131 20 101 101 100 122')],
+  elbows:[pose('100 20 100 36 100 74 103 56 107 76 101 98 100 122'),pose('100 20 100 36 100 74 103 56 116 41 101 98 100 122')],
+  cat:[pose('160 60 142 72 92 72 142 97 142 122 92 122 62 122'),pose('156 86 142 66 92 68 142 94 142 122 92 122 62 122')],
+  legswing:[pose('100 20 100 36 100 74 112 52 126 60 86 95 70 112 112 52 126 60 101 98 100 122'),pose('100 20 100 36 100 74 112 52 126 60 119 90 139 102 112 52 126 60 101 98 100 122')],
+  hinge:[pose('100 20 100 36 100 74 110 54 101 70 101 98 100 122'),pose('140 56 126 62 90 74 116 74 98 78 95 98 100 122')],
+  ankle:[pose('94 38 93 54 92 92 104 72 117 86 119 94 116 122 104 72 117 86 88 121 62 120'),pose('104 40 103 56 101 94 114 74 128 88 131 97 116 122 114 74 128 88 90 121 62 120')],
+  wristback:[pose('158 62 142 70 92 74 142 96 142 122 92 122 62 122'),pose('146 68 130 76 80 82 135 99 142 122 90 122 62 122')],
+  scap:[pose('160 74 145 82 95 97 147 102 148 122 68 109 40 122'),pose('160 64 144 72 95 95 146 97 148 122 68 108 40 122')],
+  pikewalk:[pose('160 66 145 75 95 95 147 98 148 122 68 108 40 122'),pose('119 112 109 96 64 66 128 109 148 122 52 94 40 122')],
+  pikeshrug:[pose('143 90 134 78 97 44 143 100 152 122 74 83 52 122'),pose('136 80 129 68 94 36 141 95 152 122 72 79 52 122')],
   rock4:[pose('158 62 142 70 92 74 142 96 142 122 92 122 62 122'),pose('170 64 154 72 104 76 149 98 142 122 92 122 62 122')],
   push:PUSH,
   wall:[pose('130 32 125 46 105 84 146 52 166 48 92 104 80 124'),pose('150 40 143 53 114 86 140 76 166 50 97 105 80 124')],
@@ -1745,7 +1814,7 @@ function drawSettings(){
   const reset=el('button','ghost','Ripristina impostazioni');reset.onclick=()=>{if(confirm('Riportare le impostazioni a quelle iniziali? Gli allenamenti non si toccano.')){S={...DEFAULTS};setOption('accent',S.accent)}};
   const cols=el('div','cols');cols.append(card('Colore dell’app',colors),
     card('Badge',list(sw('badges','Mostra i badge'),...(S.badges?[sw('shine','Riflessi','La luce che scorre sul metallo')]:[])),...metal),
-    card('Allenamento',list(sw('warm','Riscaldamento'),sw('sound','Suoni'),...(S.sound?[sw('voice','Voce','Conta i secondi nelle tenute')]:[]),sw('party','Festa a fine serie'),sw('auto','Reagisci agli stalli','Cambia le serie se sei fermo e propone la settimana leggera')),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
+    card('Allenamento',list(sw('warm','Riscaldamento','Scelto in base agli esercizi che farai'),sw('sound','Suoni'),...(S.sound?[sw('voice','Voce','Conta i secondi nelle tenute')]:[]),sw('party','Festa a fine serie'),sw('auto','Reagisci agli stalli','Cambia le serie se sei fermo e propone la settimana leggera')),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
     card('Tenute',el('p','hint','Tempo per metterti in posizione'),chips('prep',PREPS),el('p','hint','Secondi da togliere per tornare al telefono'),chips('trim',TRIMS)),
     pushCard(),
     card('Aspetto',list(sw('motion','Animazioni'),sw('grid','Puntini sullo sfondo'),sw('version','Versione in alto','Se c’è un aggiornamento compare comunque'))),
