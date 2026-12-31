@@ -671,6 +671,12 @@ function aiContext(){
   return {gear,exercises:catalog().map(e=>e.name),recent};
 }
 const AIERR={401:'La password non è giusta.',429:'Troppe richieste: riprova fra un minuto.',500:'Nel Worker mancano i Secret.',504:'NVIDIA ci mette troppo: riprova.'};
+/* perché NVIDIA non ha risposto, secondo quello che riferisce il Worker */
+function aiWhy(d){
+  if(d.error==='vuota')return 'NVIDIA ha risposto a vuoto (502). Riprova.';
+  const why={401:'la chiave non è valida',403:'la chiave non è autorizzata',404:'il modello non è disponibile',410:'il modello non è più disponibile'}[d.status];
+  return 'NVIDIA ha rifiutato la richiesta'+(d.status?' (codice '+d.status+')':'')+(why?': '+why+'.':'.');
+}
 function showAnswer(text){
   const m=text.match(/^\W*ALLENAMENTO:(.*)$/mi);
   const byName=new Map(catalog().map(e=>[e.name.toLowerCase(),e]));
@@ -691,7 +697,7 @@ async function ask(t){
     const res=await fetch(conf.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+encodeURIComponent(conf.key)},body:JSON.stringify({messages,context:aiContext()}),signal:AbortSignal.timeout(75000)});
     const data=await res.json().catch(()=>({}));
     wait.remove();
-    if(!res.ok||typeof data.text!=='string')say(AIERR[res.status]||'Il coach non risponde (errore '+res.status+').');
+    if(!res.ok||typeof data.text!=='string')say(res.status===502?aiWhy(data):AIERR[res.status]||'Il coach non risponde (errore '+res.status+').');
     else{chat=[...messages,{role:'assistant',content:data.text}];showAnswer(data.text)}
   }catch{wait.remove();say('Non riesco a collegarmi. Controlla internet e l’indirizzo del Worker.')}
   busy=false;
