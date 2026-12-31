@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img" aria-labelledby="t d" font-family="ui-monospace, Menlo, Consolas, monospace">
+  <title id="t">Come sono collegati i pezzi di DOT</title>
+  <desc id="d">DOT sul telefono parla solo con il Worker di Cloudflare. Il Worker chiede le risposte a NVIDIA, salva i progressi nell'archivio KV e, svegliato ogni ora dal Cron Trigger, manda i promemoria.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1" fill="#262626"/></pattern>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#8a8a8a"/></marker>
+  </defs>
+  <rect width="960" height="470" rx="28" fill="#000"/><rect width="960" height="470" rx="28" fill="url(#dots)"/>
+  <g fill="#141414" stroke="#2f2f2f" stroke-width="1.5">
+    <rect x="36" y="170" width="220" height="130" rx="24"/>
+    <rect x="370" y="170" width="220" height="130" rx="24" stroke="#e0202a" stroke-width="2.5"/>
+    <rect x="704" y="170" width="220" height="130" rx="24"/>
+    <rect x="370" y="30" width="220" height="80" rx="24"/>
+    <rect x="370" y="360" width="220" height="80" rx="24"/>
+  </g>
+  <g fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#a)">
+    <path d="M260 235H364" marker-start="url(#a)"/>
+    <path d="M594 235H698" marker-start="url(#a)"/>
+    <path d="M480 114V164"/>
+    <path d="M480 304V354" marker-start="url(#a)"/>
+    <path d="M366 285C320 350 200 360 150 306" stroke-dasharray="3 6"/>
+  </g>
+  <g fill="#f2f2f2" font-size="20" font-weight="700" text-anchor="middle">
+    <text x="146" y="220">DOT</text><text x="480" y="220">Worker</text><text x="814" y="220">NVIDIA</text>
+    <text x="480" y="65">Cron Trigger</text><text x="480" y="395">Archivio KV</text>
+  </g>
+  <circle cx="176" cy="215" r="5" fill="#e0202a"/>
+  <g fill="#a0a0a0" font-size="14" text-anchor="middle">
+    <text x="146" y="246">telefono, iPad, PC</text><text x="146" y="268">nessuna chiave NVIDIA</text>
+    <text x="480" y="246">Cloudflare</text><text x="480" y="268">custodisce le chiavi</text>
+    <text x="814" y="246">modello AI</text><text x="814" y="268">scrive le risposte</text>
+    <text x="480" y="89">sveglia ogni ora</text><text x="480" y="419">progressi, promemoria</text>
+    <text x="312" y="220">password</text><text x="646" y="220">chiave</text>
+    <text x="228" y="374">notifiche</text>
+  </g>
+</svg>
