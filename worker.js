@@ -1,4 +1,5 @@
-// Cloudflare Worker: fa da tramite fra DOT e NVIDIA NIM.
+// Cloudflare Worker: fa da tramite fra DOT e NVIDIA NIM e tiene i progressi.
+// Per la sincronizzazione serve un archivio KV collegato con il nome DATA.
 // Nel codice non ci sono chiavi. In Cloudflare servono due "Secret":
 //   NVIDIA_KEY    la chiave di build.nvidia.com
 //   APP_PASSWORD  una password lunga scelta da te (la stessa che scrivi in DOT)
@@ -9,6 +10,27 @@ const ORIGIN = 'https://ciccio440.github.io';
 
 const list = (v, max, len) => (Array.isArray(v) ? v : [])
   .filter(x => typeof x === 'string').slice(0, max).map(x => x.slice(0, len));
+
+const num = Number.isFinite;
+
+/* tiene solo dati di allenamento della forma attesa */
+function clean(d) {
+  const history = (Array.isArray(d?.history) ? d.history : []).filter(h => num(h?.date) && Array.isArray(h.sets)
+    && h.sets.every(s => typeof s?.name === 'string' && num(s.reps) && num(s.effort)));
+  const r = d?.records || {};
+  return { history, records: {
+    best: Object.fromEntries(Object.entries(r.best || {}).filter(([, v]) => num(v))),
+    days: (Array.isArray(r.days) ? r.days : []).filter(num) } };
+}
+
+/* unione: nessun allenamento si perde, per i record vale il migliore */
+function merge(a, b) {
+  const byDate = new Map([...a.history, ...b.history].map(h => [h.date, h]));
+  const best = new Map();
+  for (const [k, v] of [...Object.entries(a.records.best), ...Object.entries(b.records.best)]) best.set(k, Math.max(best.get(k) || 0, v));
+  return { history: [...byDate.values()].sort((x, y) => x.date - y.date),
+    records: { best: Object.fromEntries(best), days: [...new Set([...a.records.days, ...b.records.days])] } };
+}
 
 async function same(a, b) {
   const hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -34,18 +56,32 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': env.ORIGIN || ORIGIN,
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'POST, PUT, OPTIONS',
       'Vary': 'Origin'
     };
     const reply = (status, body) => Response.json(body, { status, headers: cors });
 
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (request.method !== 'POST') return reply(405, { error: 'metodo' });
-    if (!env.NVIDIA_KEY || !env.APP_PASSWORD) return reply(500, { error: 'secret' });
+    if (request.method !== 'POST' && request.method !== 'PUT') return reply(405, { error: 'metodo' });
+    if (!env.APP_PASSWORD || (request.method === 'POST' && !env.NVIDIA_KEY)) return reply(500, { error: 'secret' });
     const sent = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
     let password = '';
     try { password = decodeURIComponent(sent); } catch {}
     if (!await same(password, env.APP_PASSWORD)) return reply(401, { error: 'password' });
+
+    if (request.method === 'PUT') {
+      if (!env.DATA) return reply(501, { error: 'archivio' });
+      let mine;
+      try {
+        const raw = await request.text();
+        if (raw.length > 2000000) return reply(413, { error: 'troppo' });
+        mine = clean(JSON.parse(raw));
+      } catch { return reply(400, { error: 'richiesta' }); }
+      const stored = clean(await env.DATA.get('progressi', 'json'));
+      const all = merge(stored, mine);
+      if (JSON.stringify(all) !== JSON.stringify(stored)) await env.DATA.put('progressi', JSON.stringify(all));
+      return reply(200, all);
+    }
 
     let body;
     try {
