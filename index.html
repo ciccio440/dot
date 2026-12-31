@@ -128,8 +128,15 @@ h2 .info{margin-left:8px}
 #coach{z-index:8}
 #buddy{position:fixed;z-index:7;top:calc(10px + env(safe-area-inset-top));left:calc(50% - 21px);width:42px;height:42px;padding:0;border:0;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;gap:7px;animation:float 3.2s ease-in-out infinite}
 #buddy:before{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px dotted #e0202a77;animation:spin 14s linear infinite}
-#buddy i{width:6px;height:9px;border-radius:50%;background:#fff;animation:blink 4s infinite}
+#buddy i{width:6px;height:9px;border-radius:50%;background:#fff;animation:blink 4s infinite,look 9s infinite}
 #buddy:active{transform:scale(.9)}
+/* occhi: si guardano intorno, seguono il tocco, ridono quando esulta */
+@keyframes look{0%,18%,100%{translate:0}22%,34%{translate:-4px 0}40%,52%{translate:4px 0}58%,66%{translate:0 -3px}72%{translate:0}84%,90%{translate:2px 3px}}
+#buddy.watch i{animation:blink 4s infinite;translate:var(--ex) var(--ey);transition:translate .18s}
+#buddy.yay{animation:cheer 1.6s cubic-bezier(.3,.7,.4,1)}
+#buddy.yay i{animation:none;width:10px;height:6px;border-radius:10px 10px 0 0;background:none;border:3px solid #fff;border-bottom:0}
+@keyframes cheer{0%{translate:0;scale:1}12%{translate:0 4px;scale:1.15 .85}30%{translate:0 -2px;scale:1.45;rotate:-14deg}48%{scale:1.3;rotate:14deg}64%{scale:1.4;rotate:-8deg}80%{translate:0 4px;scale:1.1 .92;rotate:0deg}100%{translate:0;scale:1}}
+.spark{position:fixed;z-index:9;width:7px;height:7px;margin:-3px;border-radius:50%;pointer-events:none}
 @keyframes float{50%{translate:0 3px}}
 @keyframes spin{to{rotate:360deg}}
 @keyframes blink{0%,94%,100%{scale:1}97%{scale:1 .15}}
@@ -602,7 +609,7 @@ function showSet(made){
   $('#ok').onclick=()=>{
     w.done.push({name:e.name,reps:n,effort,goal:e.goal});
     if(++w.set>=e.sets){w.set=0;w.ex++}
-    w.ex>=cur.length?summary():rest(e.rest);
+    cheer(w.ex>=cur.length);w.ex>=cur.length?summary():rest(e.rest);
   };
 }
 let stopPose=()=>{};
@@ -1044,6 +1051,26 @@ $('#aiform').onsubmit=e=>{aiSave(e);syncSoon()};
 $('#aioff').onclick=()=>{aiOff();syncSoon()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
 syncNow();
+
+/* ---- il pallino guarda dove tocchi ed esulta a fine serie ---- */
+const buddy=$('#buddy');let watching=0,cheering=0;
+document.addEventListener('pointerdown',e=>{
+  const r=buddy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy)||1;
+  buddy.style.setProperty('--ex',(dx/d*4).toFixed(1)+'px');buddy.style.setProperty('--ey',(dy/d*4).toFixed(1)+'px');
+  buddy.classList.add('watch');clearTimeout(watching);watching=setTimeout(()=>buddy.classList.remove('watch'),1400);
+});
+/* big: allenamento finito, festa più grande */
+function cheer(big){
+  buddy.classList.remove('yay');void buddy.offsetWidth;buddy.classList.add('yay');
+  clearTimeout(cheering);cheering=setTimeout(()=>buddy.classList.remove('yay'),big?2600:1600);
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||!buddy.animate)return;
+  const r=buddy.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,n=big?36:16;
+  for(let i=0;i<n;i++){
+    const s=document.createElement('i'),a=i/n*2*Math.PI,far=(big?110:65)+Math.random()*35;
+    s.className='spark';s.style.cssText=`left:${x}px;top:${y}px;background:${i%2?'#fff':'#e0202a'}`;document.body.append(s);
+    s.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${Math.cos(a)*far}px,${Math.sin(a)*far+25}px) scale(.2)`,opacity:0}],{duration:900+Math.random()*500,delay:150,easing:'cubic-bezier(.15,.7,.4,1)',fill:'backwards'}).onfinish=()=>s.remove();
+  }
+}
 </script>
 </body>
 </html>
