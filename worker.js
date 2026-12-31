@@ -103,7 +103,7 @@ export default {
           model: env.MODEL || MODEL,
           messages: [{ role: 'system', content: system(body.context || {}) }, ...messages],
           temperature: 0.4,
-          max_tokens: 1500
+          max_tokens: 4000
         }),
         signal: AbortSignal.timeout(60000)
       });

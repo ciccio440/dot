@@ -912,9 +912,14 @@ function player(root,key){
     draw();
   }
   show();
-  if(POSES[key].length>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const t0=performance.now();const tick=t=>{m=(1-Math.cos((t-t0)/1400*Math.PI))/2;draw();raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);
-  }
+  /* si muove sempre, è la spiegazione dell'esercizio; nelle tenute respira */
+  const moving=POSES[key].length>1,t0=performance.now();
+  const tick=t=>{
+    const wave=(1-Math.cos((t-t0)/(moving?1400:1900)*Math.PI))/2;
+    if(moving){m=wave;draw()}else pose_.setAttribute('transform',`translate(100 130) scale(${1+wave*.012} ${1+wave*.045}) translate(-100 -130)`);
+    raf=requestAnimationFrame(tick);
+  };
+  raf=requestAnimationFrame(tick);
   return ()=>cancelAnimationFrame(raf);
 }
 let stopInfo=()=>{};
