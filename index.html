@@ -106,6 +106,7 @@ summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;list-
 .intro{margin:0 4px 12px}
 .ptop{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ptop b{font-size:18px}
+.weak{margin-top:12px;font-weight:700}#weakcard .row b,#notecard .row b{white-space:nowrap}#cmore{margin-top:10px}#cmore .chips button{font-size:12px}
 .tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;white-space:nowrap}
 .sub,.hint{font-size:12px;color:var(--mute)}
 .now-box{display:block;background:#1f1f1f;border-radius:18px;padding:12px 14px;margin-top:10px}
@@ -426,6 +427,8 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
       <button class="card round" data-go="sessioni"><span class="big" id="streak"></span><span class="label">Sessioni ›</span></button>
       <button class="card round" data-go="skill"><span class="big red" id="nextv"></span><span class="label" id="nextl"></span></button>
       <div class="card wide"><div class="head" style="margin:0"><span class="label">Questa settimana</span><span class="label" id="wcount"></span></div><div class="week" id="week"></div></div>
+      <div class="card wide" id="weakcard" hidden></div>
+      <div class="card wide" id="notecard" hidden></div>
       <div class="card wide pad" id="tmus"></div>
       <div class="card wide pad" id="cocard"><div class="label">Chiedi al coach</div><div id="coq"></div></div>
     </div>
@@ -440,6 +443,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
     </div>
     <div class="card" id="custom" style="margin-top:10px" hidden>
       <div class="label" id="cmeta"></div><ul id="clist"></ul>
+      <details id="cmore"><summary>Altri esercizi</summary><div></div></details>
       <button class="primary" id="cstart">Start</button>
     </div>
     <div class="card pad" id="zhint"><div class="label">Da recuperare</div><p style="margin:8px 0 14px">Serie degli ultimi 28 giorni, dal muscolo che hai allenato meno. Toccane uno, qui o sul corpo, e compare l’allenamento.</p><div id="zlow"></div></div>
@@ -511,7 +515,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 <script>
 /* versione: deve essere lo stesso numero di CACHE in sw.js */
-const VERSION=21;
+const VERSION=23;
 /* ---- impostazioni, solo su questo dispositivo ---- */
 /* colore, testo leggibile sopra */
 const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
@@ -567,6 +571,8 @@ function refresh(){
   const zones=[...new Set(plan.flatMap(e=>INFO[e.name]?.[1]||[]))],tm=muscles(zones,'Muscoli di oggi'),wrap=el('div','tm');
   wrap.append(tm.querySelector('svg'),tm.querySelector('.chips'));$('#tmus').replaceChildren(tm.querySelector('.label'),wrap);
   drawResume();
+  drawWeak();
+  drawNotes();
   drawGear();
   $('#streak').textContent=history_.length;extra();
   $('#history').replaceChildren(...(history_.length?history_.slice(-5).reverse().map(h=>row(new Date(h.date).toLocaleDateString('it-IT'),h.sets.length+' serie')):[row('Ancora nessun allenamento','—')]));
@@ -973,8 +979,8 @@ function maxed(h,e){const s=h.sets.filter(x=>x.name===e.name);return s.length>=e
 /* programma: l = scala con il punto di partenza, skill = passo attuale del percorso, one = il primo che si puo' fare.
    La skill viene per seconda, quando il corpo e' gia' caldo */
 const PROGRAM=[
-  {id:'spinta',short:'Spinta',name:'Spinta + core',slots:[{l:'Spinta',from:'Piegamenti classici'},{skill:'Planche'},{one:['Pike push-up']},{one:['Dip su sedia','Estensioni a terra']},{l:'Core',from:'Plank'}]},
-  {id:'trazione',short:'Trazione',name:'Trazione + core',slots:[{l:'Trazione',from:'Rematore con zaino'},{skill:'L-sit'},{one:['Curl con zaino','Curl contro la gamba']},{one:['Superman']},{l:'Core',from:'Plank'}]},
+  {id:'spinta',short:'Spinta',name:'Spinta + core',slots:[{l:'Spinta',from:'Piegamenti classici'},{skill:'Planche'},{one:['Pike push-up']},{l:'Trazione',from:'Rematore con zaino'},{l:'Core',from:'Plank'}]},
+  {id:'trazione',short:'Trazione',name:'Trazione + core',slots:[{l:'Trazione',from:'Rematore con zaino'},{skill:'L-sit'},{l:'Spinta',from:'Piegamenti classici'},{one:['Curl con zaino','Curl contro la gamba']},{one:['Superman']},{l:'Core',from:'Plank'}]},
   {id:'gambe',short:'Gambe',name:'Gambe + verticale',slots:[{l:'Gambe',from:'Squat'},{skill:'Verticale'},{l:'Ponte',from:'Ponte glutei'},{one:['Affondi indietro']},{l:'Polpacci',from:'Calf raise'}]}
 ];
 let chosen=null;
@@ -1027,7 +1033,7 @@ function adaptList(list){
   for(const e of list){
     if(okToday(e.name)){out.push(e);continue}
     const k=ladderKey(e),names=k?ladder(k):[],lower=names.slice(0,Math.max(0,names.indexOf(e.name))).reverse();
-    const n=[...lower,...INFO[e.name][1].flatMap(z=>(LIB[z]||[]).map(x=>x.name))].find(free);
+    const n=[...lower,...INFO[e.name][1].flatMap(z=>(LIB[z]||[]).map(x=>x.name).filter(reachable))].find(free);
     if(n)add(n,e.name);
   }
   /* se ne restano pochi si completa con le zone libere */
@@ -1094,11 +1100,13 @@ function toggle(z){
 function buildCustom(){
   /* un esercizio per zona, poi il secondo, fino a circa 6 */
   const zones=[...picked],limit=Math.max(6,zones.length);custom=[];
-  for(let i=0;i<4;i++)for(const k of zones){const e=LIB[k].filter(x=>usable(x.name))[i];if(e&&custom.length<limit&&!custom.includes(e))custom.push(e)}
+  for(let i=0;i<4;i++)for(const k of zones){const e=LIB[k].filter(x=>usable(x.name)&&reachable(x.name))[i];if(e&&custom.length<limit&&!custom.includes(e))custom.push(e)}
+  for(const z of zones)for(const e of LIB[z])if(added.has(e.name)&&usable(e.name)&&!custom.includes(e))custom.push(e);
   $('#count').textContent=zones.length?zones.length+(zones.length>1?' zone':' zona'):'Tocca i muscoli';
   $('#custom').hidden=!zones.length;
   $('#cmeta').textContent=`${custom.length} esercizi · circa ${Math.round(custom.length*6)} min`;
   $('#clist').replaceChildren(...custom.map(exRow));
+  drawMore();
 }
 
 /* allenamento */
@@ -1112,7 +1120,7 @@ function suggest(e){
   const sets=past.sets.filter(s=>s.name===e.name&&!s.alt),step=stepOf(e),last=sets[sets.length-1].goal??e.min;
   /* se esiste una variante piu' difficile non si sale oltre il massimo */
   const top=neighbour(e,1)?e.max:Infinity;
-  if(sets.some(s=>s.effort>=10||s.reps<(s.goal??e.min)))return [Math.min(top,Math.max(1,last-step)),'Abbassato: l\u2019ultima volta era troppo'];
+  if(sets.some(s=>s.reps<(s.goal??e.min)))return [Math.min(top,Math.max(1,last-step)),'Abbassato: l\u2019ultima volta era troppo'];
   if(maxed(past,e)&&top<Infinity)return [top,'Sei al massimo: prova la variante più difficile'];
   if(sets.every(s=>s.effort<=7))return [Math.min(top,last+step),last<top?'Alzato: l\u2019ultima volta è andata bene':'Al massimo: tienilo in tutte le serie'];
   return [Math.min(top,last),'Uguale: l\u2019ultima volta era dura'];
@@ -1126,7 +1134,7 @@ try{const l=JSON.parse(localStorage.getItem(LKEY))||{};for(const k in light)if(N
 const isLight=()=>Date.now()<light.until;
 const lastLight=()=>Math.max(0,light.until<=Date.now()?light.until:0,...history_.filter(h=>h.light).map(h=>h.date));
 function stalled(n){
-  const from=lastLight(),b=history_.filter(h=>!h.light&&h.date>from).map(h=>h.sets.filter(s=>s.name===n&&!s.alt).map(s=>s.reps)).filter(x=>x.length).slice(-4).map(x=>Math.max(...x));
+  const from=Math.max(lastLight(),lastBreak()?.from||0),b=history_.filter(h=>!h.light&&h.date>from).map(h=>h.sets.filter(s=>s.name===n&&!s.alt).map(s=>s.reps)).filter(x=>x.length).slice(-4).map(x=>Math.max(...x));
   return b.length===4&&Math.max(...b.slice(1))<=b[0];
 }
 /* quante volte di fila l'esercizio e' gia' stato fatto a serie corte: dopo due si riprova normale */
@@ -1147,8 +1155,9 @@ function drawLight(){
   else c.replaceChildren(el('div','label red','Un po\u2019 di riposo?'),el('p','',`Sei fermo su ${names.length} esercizi: ${names.slice(0,4).join(', ')}${names.length>4?'…':''}. Una settimana leggera aiuta a ripartire.`),
     btn('primary','Inizia settimana leggera',()=>{const end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()+7);setLight({from:Date.now(),until:+end})}),btn('ghost','Non ora',()=>setLight({no:Date.now()})));
 }
-const propose=e=>{let [goal,why]=suggest(e);
-  if(e.light){goal=Math.max(1,Math.round(goal*.7));why='Settimana leggera: meno serie, più facili'}
+const propose=e=>{let [goal,why]=suggest(e);const off=breakFor(e.name);
+  if(off&&!e.light&&!e.alt){goal=Math.max(1,Math.round(goal*.8));why=`Dopo ${off.days} giorni di pausa ripartiamo più piano`}
+  else if(e.light){goal=Math.max(1,Math.round(goal*.7));why='Settimana leggera: meno serie, più facili'}
   else if(e.alt){goal=Math.max(1,Math.round(goal*.65));why='Eri fermo: 5 serie più corte per sbloccarti'}
   return {...e,goal,why:e.instead?`Solo per oggi, al posto di ${e.instead}`:e.after?`Variante nuova: hai raggiunto il massimo con ${e.after}`:why}};
 /* dopo Start: prima si fissa l'obiettivo, poi parte il conto alla rovescia */
@@ -1404,6 +1413,8 @@ function summary(){
     <div class="card" style="margin-top:14px"><div class="label">Obiettivo della prossima volta</div><ul id="adv"></ul></div><button class="primary" id="home">Torna a oggi</button>`;
   $('#adv').append(...advice.map(a=>row(...a)));
   if(fresh.length){const g=el('div','grid');g.style.marginTop='14px';g.append(...fresh.map(badgeCard));$('#adv').closest('.card').before(el('p','label red new-badge',fresh.length>1?'Nuovi badge':'Nuovo badge'),g)}
+  const tip=isLight()?[]:helpers();
+  if(tip.length)$('#home').before(el('p','hint',`Hai fatto fatica con ${tip.map(x=>x.name).join(' e ')}: in Oggi trovi cosa fare per migliorare.`));
   $('#quit').onclick=$('#home').onclick=quit;
   refresh();
 }
@@ -1415,7 +1426,7 @@ function aiConf(){try{const c=JSON.parse(localStorage.getItem(AIKEY));return c&&
 function say(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('#msgs').append(d);if(!$('#coach').hidden)d.scrollIntoView({block:'nearest'});return d}
 function aiState(){const on=!!aiConf();$('#aistate').textContent=on?'AI collegata':'AI non collegata';$('#aioff').hidden=!on;if(!on)$('#aiconf').open=true}
 /* dei percorsi il coach puo' proporre solo i passi superati e quello attuale */
-function catalog(){const all=[...Object.values(LIB).flat(),...paths().flatMap(([,s])=>s.slice(0,reached(s)+1).map(x=>def(x[0])))].filter(e=>usable(e.name));return [...new Map(all.map(e=>[e.name,e])).values()]}
+function catalog(){const all=[...Object.values(LIB).flat().filter(e=>reachable(e.name)||added.has(e.name)),...paths().flatMap(([,s])=>s.slice(0,reached(s)+1).map(x=>def(x[0])))].filter(e=>usable(e.name));return [...new Map(all.map(e=>[e.name,e])).values()]}
 /* solo dati di allenamento, senza date */
 function aiContext(){
   const recent=history_.slice(-3).flatMap(h=>h.sets.map(s=>`${s.name} ${s.reps} (sforzo ${s.effort}/10)`)).slice(-30);
@@ -1427,7 +1438,7 @@ function aiContext(){
   /* fermo: negli ultimi 3 allenamenti non ha superato quello di prima */
   const stalls=names.filter(stalled);
   const from=monday(Date.now()),week=`${[...activeDays()].filter(d=>new Date(d)>=from).length} giorni fatti su ${target}`;
-  return {gear,exercises:catalog().filter(e=>okToday(e.name)).map(e=>e.name),recent,sessions,records:best_,plan,today:[...adaptText(),...(isLight()?['settimana leggera in corso']:[])],stalls,week};
+  return {gear,exercises:coachNames(),recent,sessions,records:best_,plan,today:[...adaptText(),...(isLight()?['settimana leggera in corso']:[])],stalls,week};
 }
 const AIERR={401:'La password non è giusta.',429:'Troppe richieste: riprova fra un minuto.',500:'Nel Worker mancano i Secret.',504:'NVIDIA ci mette troppo: riprova.'};
 /* perché NVIDIA non ha risposto, secondo quello che riferisce il Worker */
@@ -1693,6 +1704,11 @@ function frontJoints(key,p,m){
   const d={s:15,h:9,e:20,w:18,k:10,f:10,...WIDTHS[key]};
   const y=i=>p[i*2+1],two=p.length>14,other=i=>two?y(i+4):y(i);
   if(key==='angel'){const arc=Math.sin(Math.PI*m);d.e=18+28*arc;d.w=20+46*arc}
+  if(key==='latraise'){d.e=18+16*m;d.w=18+36*m}
+  if(key==='wallslide'){d.e=30+6*m;d.w=26+4*m}
+  if(key==='jack'){d.f=8+30*m;d.k=10+14*m;d.e=20+14*m;d.w=18+18*m}
+  if(key==='fly'){d.e=20+24*m;d.w=12+54*m}
+  if(key==='sidelunge'){d.f=10+36*Math.min(1,m*2)}
   const limb=(side,x)=>100+side*x,f=side=>side<0?y:other;
   const j={head:[100,y(0)],sy:y(1),hy:y(2),sides:[-1,1].map(side=>({
     s:[limb(side,d.s),y(1)],h:[limb(side,d.h),y(2)],e:[limb(side,d.e),f(side)(3)],w:[limb(side,d.w),f(side)(4)],k:[limb(side,d.k),f(side)(5)],f:[limb(side,d.f),f(side)(6)]}))};
@@ -1700,6 +1716,10 @@ function frontJoints(key,p,m){
     const [l,r]=j.sides,shift=-16*m;
     r.w=[100+30+34*m,122];r.e=[(r.s[0]+r.w[0])/2+shift/2,(r.s[1]+r.w[1])/2-(1-m)*4];
     [r.s,r.h,r.k,r.f,l.s,l.h,l.k,l.f,j.head].forEach(q=>q[0]+=shift);
+  }
+  if(key==='sidelunge'){ /* il bacino scende di lato: una gamba piega, l'altra resta tesa */
+    const [l,r]=j.sides,shift=-22*m;
+    [l.s,r.s,l.h,r.h,l.e,r.e,l.w,r.w,j.head].forEach(q=>q[0]+=shift);l.k[0]-=16*m;r.k[0]-=2*m;
   }
   if(key==='onearm'){const r=j.sides[1];r.e=[124,r.s[1]+6];r.w=[104,r.h[1]]}
   return j;
@@ -1716,14 +1736,444 @@ function figureAt(key,m,view){
   const j=frontJoints(key,p,m),[l,r]=j.sides;
   return stickFrontal(j)+(key==='carry'?bagAt(r.w[0],r.w[1]):BAG.includes(key)?bagAt((l.w[0]+r.w[0])/2,l.w[1]):'');
 }
+/* ---- 200 esercizi in piu' ----
+   pose nuove: stesso formato di sopra */
+const legs2=(a,b)=>[pose(a),pose(b)];
+Object.assign(POSES,{
+  pikeincline:legs2('128 74 120 64 88 44 138 84 152 94 70 82 52 122','146 98 134 86 94 48 128 100 152 94 72 84 52 122'),
+  highplank:[pose('160 66 145 75 95 95 147 98 148 122 68 108 40 122')],
+  lowhold:[pose('163 100 148 105 96 112 128 100 148 122 69 118 40 122')],
+  kneeback:legs2('96 36 96 52 96 88 112 68 100 70 96 122 62 122','54 50 66 60 80 92 82 72 72 74 96 122 62 122'),
+  heelbridge:legs2('40 114 56 118 100 120 78 122 98 122 128 106 152 92','40 114 56 118 102 98 78 122 98 122 128 92 152 92'),
+  pullover:legs2('40 116 56 118 104 120 56 96 56 74 126 88 146 122','40 116 56 118 104 120 36 106 18 96 126 88 146 122'),
+  supelbow:legs2('40 114 56 118 104 120 60 122 62 100 126 88 146 122','42 104 58 108 104 120 60 122 62 100 126 88 146 122'),
+  legcurl:legs2('100 20 100 36 100 74 112 52 126 60 101 98 100 122 112 52 126 60 101 98 100 122','100 20 100 36 100 74 112 52 126 60 101 98 100 122 112 52 126 60 100 98 76 84'),
+  pronecurl:legs2('160 112 144 118 98 120 166 120 186 120 68 120 40 120 166 120 186 120 68 120 40 120','160 112 144 118 98 120 166 120 186 120 68 120 58 92 166 120 186 120 68 120 40 120'),
+  legext:legs2('90 34 90 50 90 90 100 74 106 90 130 88 130 122 100 74 106 90 130 88 130 122','90 34 90 50 90 90 100 74 106 90 130 88 130 122 100 74 106 90 130 88 164 88'),
+  decline:legs2('164 70 148 76 98 80 148 99 148 122 70 84 42 88','168 100 150 102 100 96 128 104 148 122 71 92 42 88'),
+  wallsit:[pose('70 36 68 52 68 90 80 70 96 86 104 90 104 122')],
+  sideplank:[pose('160 70 146 80 98 100 146 122 170 122 70 110 42 122 146 58 146 36 70 110 42 122')],
+  sidedip:legs2('160 70 146 80 98 100 146 122 170 122 70 110 42 122 146 58 146 36 70 110 42 122','160 76 146 88 98 116 146 122 170 122 70 119 42 122 146 66 146 44 70 119 42 122'),
+  climber:legs2('160 66 145 75 95 95 147 98 148 122 118 108 96 118 147 98 148 122 68 108 40 122','160 66 145 75 95 95 147 98 148 122 68 108 40 122 147 98 148 122 118 108 96 118'),
+  tap:legs2('160 66 145 75 95 95 147 98 148 122 68 108 40 122 147 98 148 122 68 108 40 122','160 66 145 75 95 95 147 98 148 122 68 108 40 122 168 94 148 78 68 108 40 122'),
+  crunch:legs2('40 116 56 118 104 120 46 102 34 112 126 88 146 122','56 88 66 100 104 120 70 82 52 90 126 88 146 122'),
+  bicycle:legs2('52 94 64 102 104 118 76 88 56 88 100 82 124 90 76 88 56 88 136 104 168 100','52 94 64 102 104 118 76 88 56 88 136 104 168 100 76 88 56 88 100 82 124 90'),
+  deadbug:legs2('40 116 56 118 104 120 56 96 56 74 106 84 136 84 56 96 56 74 106 84 136 84','40 116 56 118 104 120 36 110 16 106 106 84 136 84 56 96 56 74 138 106 170 108'),
+  toetouch:legs2('40 116 56 118 104 120 58 96 60 74 106 84 108 46','54 90 66 102 104 120 84 80 100 62 106 84 108 46'),
+  revcrunch:legs2('40 116 56 118 104 120 76 122 96 122 126 88 146 122','40 116 56 118 98 106 76 122 96 122 84 78 112 66'),
+  flutter:legs2('40 116 56 118 104 120 76 122 96 122 138 114 170 108 76 122 96 122 136 102 166 84','40 116 56 118 104 120 76 122 96 122 136 102 166 84 76 122 96 122 138 114 170 108'),
+  bear:[pose('158 62 142 70 92 74 142 96 142 122 92 108 62 122')],
+  revplank:[pose('48 66 60 80 104 98 58 101 56 122 134 110 164 122')],
+  jump:legs2('104 50 98 64 76 96 120 70 142 66 112 96 100 122','100 12 100 28 100 66 108 46 114 62 101 88 98 110'),
+  jack:legs2('100 20 100 36 100 74 102 56 104 76 101 98 100 122','100 20 100 36 100 74 104 22 106 6 101 98 100 122'),
+  burpee:legs2('100 20 100 36 100 74 102 56 104 76 101 98 100 122','160 66 145 75 95 95 147 98 148 122 68 108 40 122'),
+  sidelunge:legs2('100 20 100 36 100 74 102 56 104 76 101 98 100 122','100 42 100 58 100 96 104 76 106 86 101 108 100 122'),
+  donkey:legs2('158 62 142 70 92 74 142 96 142 122 92 122 62 122 142 96 142 122 92 122 62 122','158 62 142 70 92 74 142 96 142 122 62 70 58 44 142 96 142 122 92 122 62 122'),
+  goodm:legs2('100 20 100 36 100 74 118 34 106 24 101 98 100 122','142 56 128 62 90 74 146 48 140 46 95 98 100 122'),
+  rdl1:legs2('100 20 100 36 100 74 102 56 104 76 101 98 100 122 102 56 104 76 99 98 98 122','148 66 132 70 98 76 132 92 132 110 100 98 100 122 132 92 132 110 66 78 34 80'),
+  press:legs2('100 20 100 36 100 74 114 52 112 36 101 98 100 122','100 20 100 36 100 74 112 20 112 4 101 98 100 122'),
+  ohext:legs2('100 20 100 36 100 74 110 18 88 28 101 98 100 122','100 20 100 36 100 74 108 18 108 2 101 98 100 122'),
+  kickback:legs2('140 56 126 62 84 78 106 68 110 90 92 100 84 122','140 56 126 62 84 78 106 68 84 72 92 100 84 122'),
+  latraise:legs2('100 20 100 36 100 74 102 56 104 76 101 98 100 122','100 20 100 36 100 74 104 38 106 38 101 98 100 122'),
+  fly:legs2('140 56 126 64 82 78 128 88 130 108 92 100 84 122','140 56 126 64 82 78 128 68 130 70 92 100 84 122'),
+  shrug:legs2('100 22 100 38 100 74 102 58 104 78 101 98 100 122','100 18 100 30 100 74 102 50 104 70 101 98 100 122'),
+  wallslide:legs2('100 20 100 36 100 74 112 44 112 24 101 98 100 122','100 20 100 36 100 74 106 18 108 2 101 98 100 122'),
+  stepup:legs2('96 28 96 44 96 80 98 64 100 84 122 80 134 100 98 64 100 84 94 102 92 122','134 8 134 24 134 60 136 44 138 64 134 80 134 100 136 44 138 64 128 80 124 100'),
+  thrust:legs2('46 82 60 90 96 114 62 106 82 106 130 92 134 122','46 82 60 90 100 90 62 106 82 100 134 90 134 122'),
+  pronelegs:legs2('160 112 144 118 98 120 166 120 186 120 68 120 40 120','160 112 144 118 98 120 166 120 186 120 68 106 40 94'),
+  cobra:legs2('160 112 144 118 98 120 122 120 100 118 68 120 40 120','156 90 142 100 98 120 120 110 96 112 68 120 40 120'),
+  swimmer:legs2('162 100 146 110 98 120 168 96 188 88 68 120 40 120 168 120 188 120 68 108 40 96','162 100 146 110 98 120 168 120 188 120 68 108 40 96 168 96 188 88 68 120 40 120'),
+  yraise:legs2('162 112 146 116 98 120 168 118 190 118 68 120 40 120','162 102 146 110 98 120 166 96 186 82 68 120 40 120'),
+  dipfloor:legs2('96 64 92 78 96 112 82 100 82 122 130 100 152 122','98 80 94 94 98 120 72 102 82 122 130 102 152 122'),
+  walltri:legs2('132 38 124 50 104 86 150 60 166 44 92 104 80 124','118 30 112 44 100 82 140 44 166 40 90 102 80 124'),
+  doorrow:legs2('66 34 74 48 98 82 100 54 126 52 108 102 112 122','92 24 96 40 104 78 82 60 126 52 110 100 112 122'),
+  pikehigh:legs2('138 84 132 70 96 40 142 96 150 122 68 62 42 90','156 110 142 96 100 50 126 112 150 122 72 70 42 90'),
+  wristcurl:legs2('90 34 90 50 90 90 100 74 124 80 130 88 130 122','90 34 90 50 90 90 100 74 122 64 130 88 130 122'),
+  calfsit:legs2('90 34 90 50 90 90 106 70 124 84 130 90 130 122','90 34 90 50 90 90 106 66 124 78 130 80 130 112')
+});
+const seat=[[72,92,38,4],[74,96,4,28],[74,54,4,38]],lowSeat=[[28,92,30,4],[32,96,4,28],[52,96,4,28]];
+Object.assign(PROPS,{decline:lowSeat,pikehigh:lowSeat,wallsit:[[60,8,4,116]],walltri:[[170,8,4,116]],doorrow:[[128,8,5,116]],stepup:[[118,100,44,22]],thrust:[[28,94,36,28]],wristcurl:seat,calfsit:seat,legext:seat,pikeincline:[[150,97,44,5],[154,102,4,20],[188,102,4,20]],heelbridge:[[140,96,40,26]]});
+BAG.push('press','ohext');
+/* pose che si capiscono da un lato solo */
+const FRONTONLY=['latraise','wallslide','jack','sidelunge','fly'];
+const SIDEONLY=['decline','wallsit','sideplank','sidedip','climber','tap','crunch','bicycle','deadbug','toetouch','revcrunch','flutter','bear','revplank','donkey','goodm','rdl1','kickback','stepup','thrust','pronelegs','cobra','swimmer','yraise','dipfloor','walltri','doorrow','pikehigh','wristcurl','calfsit','burpee','jump','pikeincline','highplank','lowhold','kneeback','heelbridge','pullover','supelbow','legcurl','pronecurl','legext'];
+FRONT_DEFAULT.push(...FRONTONLY);
+Object.assign(WIDTHS,{latraise:{e:18,w:18},wallslide:{e:30,w:26},jack:{w:18},fly:{e:18,w:18},press:{e:24,w:16},sidelunge:{}});
+
+/* nome|posa|zone|livello|min|max|unita'|serve|carico|segni|come|perche'
+   zone: P petto, S spalle, T tricipiti, D dorsali, B bicipiti, V avambracci, A addome, L lombari, G glutei, Q quadricipiti, F femorali, C polpacci
+   segni: w polsi, r spazio, n rumore */
+const EXTRA_DATA=`
+Piegamenti sulle ginocchia|push|PTS|1|8|15|||wcg|w|Ginocchia a terra, corpo dritto dalle ginocchia alla testa. Scendi col petto e spingi.|Forza di spinta con meno peso.
+Piegamenti mani sul tavolo|incline|PT|1|8|15||tavolo|wcg|w|Mani sul bordo di un tavolo pesante contro il muro. Corpo in linea.|Passo facile verso il pavimento.
+Piegamenti mani sulla sedia|incline|PTS|2|8|15||sedia|wCgs|w|Sedia contro il muro, mani sul sedile. Scendi col petto verso il bordo.|Più carico rispetto al tavolo.
+Piegamenti declinati|decline|PST|3|6|12||sedia|WCGS|w|Piedi su una sedia stabile, mani a terra. Corpo dritto.|Più peso sulle braccia e sulla parte alta del petto.
+Piegamenti a presa sfalsata|push|PT|2|6|12|||WCgs|w|Una mano un palmo più avanti. Per lato, poi inverti.|Lavora un braccio alla volta un po' di più.
+Piegamenti con rotazione|push|PSA|3|5|10|||WCgst|wr|Dopo ogni spinta ruota e alza un braccio al cielo. Alterna.|Petto, spalle e tronco insieme.
+Piegamenti esplosivi|push|PT|3|4|10|||WCGs|wn|Spingi forte fino a staccare le mani. Atterra con i gomiti morbidi.|Potenza di spinta.
+Piegamenti a uncino|pikewalk|PS|2|5|12|||WCgs|wr|Da V rovesciata scivola in avanti sfiorando il pavimento e risali tendendo le braccia.|Petto, spalle e mobilità.
+Piegamenti con ginocchio al gomito|climber|PAT|3|5|10|||WCgsT|w|Mentre scendi porta un ginocchio verso il gomito. Alterna.|Spinta e addome laterale.
+Piegamenti mani larghe inclinati|incline|PS|1|8|15||tavolo|wCs|w|Mani larghe sul bordo di un tavolo pesante. Scendi col petto.|Petto con poco carico.
+Piegamenti con pausa a metà|push|PT|2|5|10|||WCgs|w|Scendi fino a metà, fermati tre secondi, poi completa.|Rinforza il punto più difficile.
+Piegamenti su pugni|push|PTV|2|6|12|||wCgs||Appoggiati sulle nocche su un tappeto, polsi dritti.|Spinta senza piegare i polsi.
+Piegamenti declinati a diamante|decline|PT|3|4|10||sedia|WcGS|w|Piedi sulla sedia, mani vicine a rombo. Gomiti stretti.|Variante dura per petto e tricipiti.
+Tenuta in basso nel piegamento|lowhold|PTA|2|10|30|sec||WCgst|w|Fermati a un pugno da terra, corpo teso.|Forza nella posizione più dura.
+Croci a terra con asciugamani|push|P|3|5|10||asciugamano|wCs|w|Su pavimento liscio, mani su due asciugamani. Allargale piano e richiudi, ginocchia a terra.|Apre e chiude il petto senza pesi.
+Spinta tra i palmi|armraise|P|1|15|30|sec||c||Premi i palmi uno contro l'altro davanti al petto e tieni.|Attiva il petto senza carico.
+Piegamenti con mani in dentro|push|PT|2|6|12|||WCgs|w|Dita leggermente girate verso l'interno, mani larghe quanto le spalle.|Cambia angolo sul petto.
+Piegamenti a scorrimento laterale|wide|PT|3|4|8|||WCGs|w|Scendi verso una mano, scorri all'altra restando basso, risali. Per lato.|Tanta tensione sul petto.
+Piegamenti al muro a un braccio|wall|PT|2|5|10|||wcg|w|Una mano al muro, piedi larghi e lontani. Per lato, senza ruotare.|Primo passo verso il braccio singolo.
+Piegamenti da fermo a terra|push|PT|2|4|10|||WCgs|w|Appoggia il petto a terra, stacca le mani un attimo e spingi tutto insieme.|Spinta da fermo, senza rimbalzo.
+Alzate frontali con bottiglie|armraise|S|1|10|20||bottiglie|s||Braccia tese, porta le bottiglie all'altezza delle spalle e scendi piano.|Parte davanti delle spalle.
+Alzate laterali con bottiglie|latraise|S|1|10|20||bottiglie|s||Gomiti morbidi, alza di lato fino alle spalle.|Spalle più larghe.
+Spinte sopra la testa con zaino|press|ST|2|8|15||zaino|SGw||Zaino tra le mani davanti al petto, spingi in alto senza inarcare.|Forza di spinta verso l'alto.
+Spinte sopra la testa con bottiglie|press|ST|1|10|20||bottiglie|sg||Una bottiglia per mano, spingi in alto e scendi alle spalle.|Impara a spingere in verticale.
+Alzate posteriori con bottiglie|fly|SD|1|10|20||bottiglie|sc||Busto inclinato, apri le braccia di lato stringendo le scapole.|Parte dietro delle spalle.
+Scrollate con zaino|shrug|S|1|12|20||zaino|s||Zaino in mano, porta le spalle verso le orecchie e scendi lento.|Parte alta della schiena e collo.
+Scivolate al muro|wallslide|SD|1|8|15|||sc||Schiena al muro, braccia a squadra: falle salire senza staccare i polsi.|Spalle mobili e postura.
+Tocchi di spalla in plank|tap|SA|2|8|20|||WsT|w|In posizione di piegamento tocca la spalla opposta senza muovere il bacino.|Spalle stabili e tronco fermo.
+Pike hold|pike|ST|1|15|30|sec||WScg|w|A V rovesciata, braccia tese, spingi via il pavimento e tieni.|Prepara il pike push-up.
+Pike push-up con piedi rialzati|pikehigh|ST|3|4|10||sedia|WSCG|w|Piedi sulla sedia, fianchi in alto, scendi con la testa davanti alle mani.|Ponte verso la verticale.
+Pike push-up mani sulla sedia|pikeincline|ST|1|6|12||sedia|wScg|w|Mani su una sedia contro il muro, fianchi alti. Piega i gomiti.|Pike più leggero.
+Cerchi piccoli a braccia tese|armcircle|S|1|20|60|sec||s||Braccia di lato, cerchi piccoli senza abbassarle.|Resistenza delle spalle.
+Tenuta a braccia aperte|latraise|S|1|20|45|sec||s||Braccia tese di lato all'altezza delle spalle e tieni.|Spalle che resistono.
+Planche lean sulle ginocchia|lean|SA|1|10|30|sec||Wsc|w|Ginocchia a terra, porta le spalle oltre le mani.|Abitua i polsi piano.
+Tavolo inverso|revplank|STA|1|15|30|sec||wSc|w|Mani dietro, piedi a terra con le ginocchia piegate, petto in su e bacino alto.|Apre le spalle.
+Camminata sulle mani con piedi sulla sedia|pikehigh|SA|2|3|8||sedia|WSCt|wr|Piedi sulla sedia, cammina con le mani avanti e indietro.|Spalle forti a testa in giù.
+Press dal piegamento alla V|pikewalk|SA|2|6|12|||WScgt|w|Dal plank alto spingi il bacino in su e torna.|Spalle e addome.
+Alzate a Y a terra|yraise|SD|1|8|15|||sCb||A pancia in giù, braccia a Y: sollevale tenendo la fronte bassa.|Spalle dietro e postura.
+Alzate a V con asciugamano|press|S|1|10|20||asciugamano|s||Tira l'asciugamano teso e alzalo sopra la testa.|Spalle attive senza peso.
+Dip a terra|dipfloor|TS|1|8|15|||wsG|w|Seduto, mani dietro, bacino sollevato. Piega i gomiti.|Tricipiti senza sedia.
+Dip su sedia a gambe tese|dip|TS|3|6|12||sedia|wSCG|w|Come il dip su sedia, con le gambe distese e i talloni a terra.|Più carico sui tricipiti.
+Dip tra due sedie con piedi a terra|dip|TSP|3|4|10||sedia|WSCG|w|Solo con due sedie pesanti che non si muovono. Piedi a terra.|Discesa più profonda.
+Estensioni al muro|walltri|T|1|10|20|||g||Avambracci sul muro, distendi i gomiti allontanandoti.|Tricipiti per iniziare.
+Estensioni sopra la testa con zaino|ohext|T|2|8|15||zaino|Gsw||Zaino dietro la testa, gomiti fermi in alto, distendi.|Allunga e rinforza il tricipite.
+Estensioni sopra la testa con bottiglia|ohext|T|1|10|20||bottiglie|gs||Una bottiglia con due mani, scendi dietro la testa e risali.|Tricipiti con poco peso.
+Estensioni indietro con bottiglie|kickback|T|1|10|20||bottiglie|g||Busto inclinato, gomiti alti e fermi, distendi dietro.|Finisce il lavoro sui tricipiti.
+Estensioni mani sul tavolo|incline|T|2|6|12||tavolo|wGs|w|Mani sul bordo di un tavolo pesante, piega solo i gomiti e torna.|Tricipiti isolati in piedi.
+Estensioni sulle ginocchia|ext|T|1|6|12|||wGs|w|Ginocchia a terra, dagli avambracci spingi sulle mani.|Versione facile delle estensioni.
+Tenuta in alto sul dip|support|TS|1|15|30|sec|sedia|wsG|w|Braccia tese sul bordo della sedia, spalle basse.|Gomiti e spalle stabili.
+Piegamenti stretti al muro|wall|T|1|10|20|||wcg|w|Mani vicine al muro, gomiti lungo i fianchi.|Primo passo per il diamante.
+Piegamenti stretti sulle ginocchia|push|TP|2|6|12|||wcGs|w|Ginocchia a terra, mani sotto il petto, gomiti stretti.|Tricipiti con meno peso.
+Premi e tieni con asciugamano|ohext|T|1|15|30|sec|asciugamano|g||Asciugamano dietro la schiena: una mano tira, l'altra distende. Per lato.|Tricipiti in isometria.
+Rematore con zaino a un braccio|rowbag|DB|2|8|15||zaino|CGb||Mano libera sulla coscia o su una sedia, porta lo zaino al fianco. Per lato.|Un lato alla volta.
+Rematore con bottiglie|rowbag|DB|1|10|20||bottiglie|cgb||Busto inclinato, porta le bottiglie ai fianchi.|Tirata leggera per imparare.
+Rematore allo stipite|doorrow|DB|1|8|15|||Cg||Afferra lo stipite, piedi vicini, lasciati andare indietro e tirati.|Tirata senza attrezzi.
+Rematore allo stipite a un braccio|doorrow|DB|2|5|10|||CGt||Una mano allo stipite, tirati senza ruotare. Per lato.|Tirata più dura senza attrezzi.
+Rematore allo stipite con pausa|doorrow|D|2|15|30|sec||Cg||Tirati allo stipite e resta con le scapole strette.|Forza a schiena chiusa.
+Tirata a pancia in giù con asciugamano|pull|DL|1|8|15||asciugamano|Cbs||Tira l'asciugamano teso dalla testa al petto.|Schiena alta senza sbarra.
+Rematore al tavolo con pausa|rowtable|DB|3|4|8||tavolo|CGs||Tavolo pesante e stabile. In alto fermati due secondi.|Più forza nella tirata.
+Tenuta sotto il tavolo|rowtable|DB|2|10|30|sec|tavolo|CGs||Tavolo pesante e stabile. Tirati su e tieni.|Tirata isometrica.
+Rematore al tavolo in piedi|doorrow|DB|1|8|15||tavolo|Cg||Afferra il bordo di un tavolo pesante, indietreggia e tirati.|Tirata facile.
+Pullover con zaino|pullover|DA|2|8|15||zaino|scb||Sdraiato, zaino con braccia quasi tese, portalo dietro la testa e torna.|Dorsali in allungamento.
+Nuoto a terra|swimmer|DL|1|10|20|||Bs||A pancia in giù alterna braccio e gamba opposti.|Schiena intera.
+Cobra con scapole strette|cobra|DL|1|8|15|||Bc||Solleva il petto e ruota i pollici in su stringendo la schiena.|Postura.
+Scapole contro il pavimento|supelbow|D|1|8|15|||c||A pancia in su, gomiti a terra: spingi e solleva la schiena di poco.|Muscoli tra le scapole.
+Tenuta a W a terra|pull|DS|1|15|30|sec||Cbs||A pancia in giù, braccia a W sollevate e tieni.|Schiena alta che resiste.
+Apri l'asciugamano davanti|armraise|DS|1|15|30|sec|asciugamano|c||Braccia tese, tira l'asciugamano verso fuori senza fermarti.|Scapole forti in isometria.
+Rematore largo con zaino|rowbag|DS|2|8|15||zaino|CgB||Gomiti larghi, porta lo zaino verso il petto.|Schiena alta.
+Curl con bottiglie|curlbag|B|1|10|20||bottiglie|g||Una bottiglia per mano, gomiti fermi, sali e scendi piano.|Bicipiti per iniziare.
+Curl alternato con bottiglie|curlbag|BV|1|10|20||bottiglie|g||Un braccio alla volta, palmo che ruota in su. Per braccio.|Più controllo per lato.
+Curl a martello con bottiglie|curlbag|BV|1|10|20||bottiglie|gw||Pollici verso l'alto per tutto il movimento.|Bicipiti e avambracci.
+Curl con zaino a un braccio|curlbag|B|2|8|15||zaino|Gw||Zaino per la maniglia, l'altra mano sostiene il gomito. Per braccio.|Più carico per lato.
+Curl lento in discesa con zaino|curlbag|B|2|5|10||zaino|Gw||Sali con due mani, scendi con una in cinque secondi. Per braccio.|La discesa costruisce forza.
+Tenuta a metà curl con zaino|curlbag|BV|2|15|40|sec|zaino|Gw||Gomiti a angolo retto e tieni.|Bicipiti in isometria.
+Curl sotto il tavolo spingendo in su|curlleg|B|1|15|30|sec|tavolo|g||Seduto, palmi sotto un tavolo pesante, spingi in su senza muoverlo.|Forza a gomito piegato.
+Curl con resistenza dell'altra mano|curltowel|B|1|6|12|||g||Una mano spinge giù il polso che sale. Per braccio.|Bicipiti senza nulla.
+Curl concentrato seduto|wristcurl|B|1|8|15||bottiglie|g||Seduto, gomito contro l'interno coscia, sali piano. Per braccio.|Bicipite isolato.
+Curl allo stipite|doorrow|BD|2|6|12|||Cg||Palmi verso di te sullo stipite, tirati piegando i gomiti.|Bicipiti col peso del corpo.
+Curl largo con zaino|curlbag|B|2|8|15||zaino|Gw||Mani sugli spallacci, larghe, gomiti fermi.|Cambia presa e angolo.
+Curl in ginocchio con asciugamano|curltowel|B|2|15|30|sec|asciugamano|g||Asciugamano sotto le ginocchia, tira verso il petto e tieni.|Tensione forte in isometria.
+Flessioni dei polsi con bottiglia|wristcurl|V|1|12|25||bottiglie|w|w|Avambraccio sulla coscia, palmo in su, muovi solo il polso. Per braccio.|Polsi e presa.
+Estensioni dei polsi con bottiglia|wristcurl|V|1|12|25||bottiglie|w|w|Avambraccio sulla coscia, palmo in giù, alza il dorso. Per braccio.|Equilibra gli avambracci.
+Rotazione del polso con bottiglia|wristcurl|V|1|10|20||bottiglie|w|w|Gomito fermo, ruota il palmo in su e in giù. Per braccio.|Gomiti e polsi più solidi.
+Pizzico su un libro|carry|V|1|15|45|sec||w||Stringi un libro grosso solo tra pollice e dita. Per mano.|Forza del pollice.
+Tenuta con zaino a due mani|carry|VS|2|20|60|sec|zaino|wG||Zaino pesante per maniglia e spallaccio, schiena dritta.|Presa lunga.
+Cammina con le borse d'acqua|march|VA|1|30|60|sec|bottiglie|wt|r|Due sporte con bottiglie, cammina dritto.|Presa e tronco.
+Spingi le mani contro il muro|walltri|V|1|15|30|sec||w|w|Dita in giù contro il muro, premi e tieni.|Polsi forti piano.
+Polsi in ginocchio avanti e indietro|rock4|V|1|10|20|||W|w|A quattro zampe, dondola sulle mani senza dolore.|Prepara i polsi al carico.
+Appoggio sulle dita a ginocchia giù|bear|V|2|10|20|sec||W|w|Ginocchia a terra, solo le dita appoggiate, peso leggero.|Dita forti.
+Stringi l'asciugamano arrotolato|hands|V|1|15|30|sec|asciugamano|w||Arrotola stretto e stringi con tutta la mano.|Presa.
+Crunch|crunch|A|1|10|25|||t||Ginocchia piegate, solleva le spalle senza tirare il collo.|Addome di base.
+Crunch inverso|revcrunch|A|2|8|15|||Th||Porta le ginocchia al petto staccando il bacino.|Parte bassa dell'addome.
+Bicicletta|bicycle|A|2|10|30|||Th||Gomito verso il ginocchio opposto, gambe alternate.|Addome e obliqui.
+Dead bug|deadbug|A|1|8|16|||th||Lombari a terra, allunga braccio e gamba opposti.|Tronco stabile.
+Dead bug tenuto|deadbug|A|1|15|30|sec||th||Braccio e gamba opposti distesi e fermi. Poi cambia.|Controllo della schiena.
+Tocca le punte dei piedi|toetouch|A|2|8|20|||Tf||Gambe in alto, sali con le mani verso i piedi.|Addome alto.
+Sforbiciate|flutter|A|2|20|60|sec||Th||Lombari a terra, gambe tese che si alternano.|Addome basso e flessori.
+Sit-up|crunch|A|2|8|20|||Th||Sali fino a seduto, piedi fermi, schiena che si srotola.|Addome completo.
+Plank alto|highplank|AS|1|20|45|sec||wsT|w|Sulle mani, braccia tese, corpo in linea.|Tronco e spalle.
+Plank sulle ginocchia|plank|A|1|15|40|sec||t||Avambracci e ginocchia a terra, glutei stretti.|Primo plank.
+Plank con piedi rialzati|plank|A|3|20|45|sec|sedia|sTc||Avambracci a terra, piedi sulla sedia, schiena piatta.|Plank più duro.
+Plank allungato|plank|A|3|10|30|sec||sT||Gomiti più avanti della testa, bacino basso.|Molto carico sull'addome.
+Plank con passi laterali|climber|A|2|10|20|||wsT|w|Sulle mani, apri e richiudi un piede alla volta.|Tronco e anche.
+Mountain climber|climber|AQ|1|20|40|||wsTh|w|Sulle mani, porta le ginocchia al petto in alternanza.|Addome e fiato.
+Mountain climber incrociato|climber|A|2|16|30|||wsTh|w|Ginocchio verso il gomito opposto.|Obliqui e fiato.
+Camminata dell'orso|bear|AS|2|20|45|sec||WsT|wr|A quattro zampe con ginocchia sollevate, cammina piano.|Tronco, spalle e coordinazione.
+Tenuta dell'orso|bear|A|1|15|30|sec||WsT|w|A quattro zampe, ginocchia a due dita da terra.|Addome profondo.
+Plank laterale|sideplank|A|2|15|40|sec||sT||Su un avambraccio, corpo dritto di lato. Per lato.|Obliqui e spalla.
+Plank laterale sulle ginocchia|sideplank|A|1|15|30|sec||st||Di lato su un avambraccio, ginocchia a terra. Per lato.|Obliqui per iniziare.
+Plank laterale con discese|sidedip|A|3|6|12|||sT||Dal plank laterale abbassa e rialza il bacino. Per lato.|Obliqui in movimento.
+Plank laterale con gamba alta|sideplank|A|3|10|30|sec||sTh||Plank laterale e solleva la gamba di sopra. Per lato.|Fianchi e tronco.
+Crunch con gambe alzate|crunch|A|2|10|20|||T||Gambe sollevate a squadra, sali con le spalle.|Addome senza aiuto dei piedi.
+Crunch a braccia tese|crunch|A|1|10|20|||t||Braccia verso il soffitto, spingile in alto.|Crunch facile per il collo.
+Ginocchia al petto seduto|vup|A|2|8|20|||Th||Seduto in equilibrio, avvicina e distendi le gambe.|Compressione.
+Barchetta raccolta|hollow|A|1|10|30|sec||Tb||Come la hollow hold, con le ginocchia piegate.|Primo passo della hollow.
+Discese lente delle gambe|raise|A|2|4|10|||THb||Gambe in alto, scendi in cinque secondi senza inarcare.|Controllo dell'addome basso.
+Alzate di ginocchia da sdraiato|revcrunch|A|1|10|20|||th||Ginocchia piegate, avvicinale al petto e scendi piano.|Addome basso per iniziare.
+Plank con braccio teso avanti|tap|A|3|6|12|||WsT|w|Sulle mani, allunga un braccio e torna. Alterna.|Resiste alla rotazione.
+Plank e piegamento sugli avambracci|ext|AT|2|6|12|||wsTg|w|Passa dagli avambracci alle mani e torna, bacino fermo.|Addome e tricipiti.
+Burpee senza salto|burpee|AQ|2|6|15|||wshk|wr|Mani a terra, piedi indietro, torna e alzati.|Tutto il corpo e fiato.
+Burpee|burpee|AQ|3|5|12|||WsHKa|wrn|Come senza salto, con piegamento e salto finale.|Fiato e potenza.
+Bruco|pikewalk|AS|1|4|10|||wsft|wr|In piedi, cammina con le mani fino al plank e torna.|Addome, spalle e femorali.
+Superman solo braccia|yraise|L|1|8|15|||b||A pancia in giù solleva solo braccia e petto.|Lombari con poco carico.
+Superman solo gambe|pronelegs|LG|1|8|15|||bh||A pancia in giù solleva le gambe tese.|Lombari e glutei.
+Superman tenuto|superman|LG|2|15|40|sec||Bh||Solleva braccia e gambe e resta, respira.|Resistenza della schiena.
+Superman alternato|swimmer|LG|1|10|20|||b||Braccio destro e gamba sinistra, poi cambia.|Schiena senza sforzi bruschi.
+Good morning senza peso|goodm|LF|1|10|20|||bf||Mani dietro la testa, bacino indietro, schiena piatta.|Impara a piegarsi bene.
+Good morning con zaino|goodm|LF|2|8|15||zaino|BF||Zaino sulla schiena, scendi con la schiena piatta.|Lombari e femorali con carico.
+Estensioni della schiena a terra|cobra|L|1|8|15|||b||Mani sotto le spalle, solleva il petto senza spingere troppo.|Schiena bassa mobile.
+Bird dog tenuto|bird|LA|1|15|30|sec||bt|w|Braccio e gamba opposti distesi, bacino fermo. Per lato.|Stabilità.
+Bird dog dal plank|bird|LA|3|6|12|||WsTb|w|Dal plank alto solleva braccio e gamba opposti.|Tronco molto impegnato.
+Ponte inverso sulle mani|revplank|LTG|2|15|30|sec||wsBh|w|Mani e talloni a terra, bacino in linea.|Tutta la catena dietro.
+Gambe dal bordo del letto|pronelegs|LG|2|6|15|||Bh||Busto sul letto o divano, gambe fuori: alzale in linea col busto.|Lombari senza carico sulla testa.
+Alzate a T a terra|yraise|LD|1|8|15|||bc||A pancia in giù, braccia aperte, sollevale col petto.|Schiena tutta.
+Ponte con pausa lunga|bridge|GF|1|15|45|sec||hb||Bacino alto e glutei stretti, resta.|Glutei in isometria.
+Ponte con zaino|bridge|GF|2|10|20||zaino|Hb||Zaino sul bacino, sali e stringi.|Glutei con carico.
+Ponte con piedi vicini e ginocchia aperte|bridge|G|1|10|25|||h||Piante dei piedi unite, ginocchia in fuori, sali.|Glutei più isolati.
+Ponte con marcia|bridge1|GF|2|10|20|||Hb||Bacino alto, solleva un piede alla volta senza cedere.|Fianchi stabili.
+Ponte a una gamba con pausa|bridge1|GF|3|10|25|sec||Hb||Su un piede, bacino alto e fermo. Per gamba.|Un gluteo alla volta.
+Spinta di bacino sul divano|thrust|G|2|10|20||divano|Hb||Scapole sul bordo del divano, sali fino al busto piatto.|Movimento completo per i glutei.
+Spinta di bacino con zaino|thrust|G|3|8|15||divano|Hbf||Scapole sul divano, zaino sul bacino.|Glutei con tanto carico.
+Spinta di bacino a una gamba|thrust|G|3|6|12||divano|Hb||Scapole sul divano, un piede sollevato. Per gamba.|Forza per lato.
+Calci all'indietro a terra|donkey|G|1|12|20|||hb|w|A quattro zampe spingi il tallone verso il soffitto. Per gamba.|Glutei senza carico sulle ginocchia.
+Calcio indietro tenuto|donkey|G|1|15|30|sec||hb|w|Gamba indietro e in alto, resta. Per gamba.|Glutei in isometria.
+Affondi laterali|sidelunge|GQ|2|8|12|||KHf|r|Passo largo di lato, siediti su una gamba, l'altra tesa. Per lato.|Glutei e interno coscia.
+Squat sumo|squat|GQ|1|12|20|||KH||Piedi larghi, punte in fuori, scendi tra le gambe.|Glutei e interno coscia.
+Stacco a una gamba|rdl1|GF|2|8|12|||HFa||Su un piede, busto avanti e gamba dietro, schiena piatta. Per gamba.|Glutei, femorali ed equilibrio.
+Gradino con salita|stepup|GQ|2|8|12||gradino|KHa||Un piede sul gradino, sali spingendo solo con quello. Per gamba.|Gambe una alla volta.
+Affondi in avanti|lunge|GQ|2|8|12|||KHa|r|Passo avanti, scendi e torna. Per gamba.|Gambe e controllo.
+Affondi incrociati dietro|split|GQ|2|8|12|||KHa||Porta un piede dietro e oltre l'altro, scendi. Per gamba.|Glutei di lato.
+Inclinazioni a una gamba|rdl1|GL|2|8|12|||Hbf||Su un piede con mani sui fianchi, inclinati e torna. Per gamba.|Anca stabile.
+Squat con abbassamento del bacino|squat|GQ|2|10|20|||KH||Scendi, resta basso e fai piccole molle.|Brucia senza pesi.
+Calcio in alto con ponte|bridge1|G|3|6|12|||Hb||Su un piede, sali col bacino e porta l'altra gamba al cielo. Per gamba.|Glutei intensi.
+Squat alla sedia|squat|Q|1|10|20||sedia|kh||Siediti piano sulla sedia e rialzati senza slancio.|Squat per iniziare.
+Squat con pausa|squat|QG|2|8|15|||KH||Resta in basso tre secondi, poi sali.|Forza in fondo.
+Squat con zaino|squat|QG|2|10|20||zaino|KHb||Zaino davanti al petto o in spalla, scendi bene.|Squat con carico.
+Squat saltato|jump|QGC|3|6|15|||KHA|n|Scendi e salta, atterra morbido.|Potenza.
+Squat con talloni alzati|squat|Q|2|10|20||gradino|KHa||Talloni su un libro spesso, busto dritto.|Più lavoro sulle cosce davanti.
+Squat lento in discesa|squat|QG|2|6|12|||KH||Scendi in cinque secondi, sali normale.|Controllo e forza.
+Sedia al muro|wallsit|Q|1|20|60|sec||K||Schiena al muro, cosce quasi parallele, resta.|Cosce che resistono.
+Sedia al muro a una gamba|wallsit|QG|3|10|30|sec||KH||Alla sedia al muro stendi una gamba. Per gamba.|Molto più carico.
+Squat a metà tenuto|squat|Q|1|20|45|sec||kh||Fermati a metà discesa e resta.|Ginocchia forti.
+Split squat con zaino|split|QG|2|8|15||zaino|KHa||Zaino addosso, sali e scendi. Per gamba.|Più carico per gamba.
+Split squat bulgaro con zaino|bulgar|QG|3|5|12||sedia|KHA||Come il bulgaro, con lo zaino. Per gamba.|Il passo più duro con carico.
+Affondi camminati|split|QG|2|8|16|||KHa|r|Un affondo dopo l'altro andando avanti. Per gamba.|Gambe ed equilibrio.
+Affondi saltati|split|QG|3|6|12|||KHA|rn|Dall'affondo salta e cambia gamba.|Potenza e fiato.
+Squat a una gamba sulla sedia|pistol|QG|2|5|10||sedia|KHa||Siediti piano su una gamba e rialzati. Per gamba.|Avvicina il pistol.
+Discesa lenta dal gradino|stepup|Q|2|5|10||gradino|KHa||Sul gradino, scendi in quattro secondi toccando terra col tallone. Per gamba.|Ginocchia più solide.
+Estensioni in ginocchio|kneeback|Q|2|6|12|||Kh||In ginocchio, inclina il corpo dritto indietro e torna.|Cosce davanti in allungamento.
+Gamba tesa da seduto|legext|Q|1|10|20||sedia|k||Seduto, distendi una gamba e tieni un secondo. Per gamba.|Cosce senza peso sulle ginocchia.
+Salto della corda senza corda|jump|QC|1|30|60|sec||ak|n|Saltelli piccoli, polsi che girano.|Fiato e gambe.
+Jumping jack|jack|QCS|1|20|50|||aks|rn|Salta aprendo gambe e braccia, richiudi.|Scalda e allena il fiato.
+Passi laterali bassi|sidelunge|QG|1|20|40|||kh|r|In mezzo squat, passi di lato senza alzarti.|Cosce e fianchi.
+Scalini su e giù|stepup|QC|1|20|40||gradino|ka||Sali e scendi da un gradino con passo costante.|Fiato senza salti.
+Skip sul posto|march|QC|2|20|45|sec||AKh|n|Corsa sul posto con ginocchia alte.|Fiato.
+Nordic curl solo discesa|nordic|F|3|3|6||divano|FKb||Caviglie sotto il divano, scendi lentissimo e aiutati a risalire.|Femorali molto forti.
+Curl femorali con asciugamano|bridge|F|2|6|12||asciugamano|Fh||Su pavimento liscio, bacino alto, fai scorrere i talloni avanti e indietro.|Femorali senza macchine.
+Curl femorali a una gamba|bridge1|F|3|4|8||asciugamano|Fh||Come il curl con asciugamano, con un piede solo. Per gamba.|Passo avanzato.
+Curl femorali in discesa|bridge|F|1|5|10||asciugamano|fh||Allunga le gambe piano, appoggia il bacino e ricomincia.|Primo passo del curl a terra.
+Ponte a gambe lunghe|bridge|FG|2|8|15|||Fhb||Piedi lontani dal bacino, spingi sui talloni.|Sposta il lavoro sui femorali.
+Ponte a gambe lunghe tenuto|bridge|FG|1|15|30|sec||Fh||Talloni lontani, bacino alto, resta.|Femorali in isometria.
+Ponte con talloni sul divano|heelbridge|FG|2|8|15||divano|Fhb||Talloni sul divano, sdraiato a terra, alza il bacino.|Femorali e glutei.
+Curl della gamba in piedi|legcurl|F|1|12|20|||f||Una mano al muro, porta il tallone al gluteo. Per gamba.|Femorali leggeri.
+Curl prono con resistenza|pronecurl|F|1|10|20|||f||A pancia in giù, un piede frena l'altro mentre sale. Per gamba.|Femorali senza attrezzi.
+Stacco a gambe tese con zaino|hinge|FLG|2|8|15||zaino|FHb||Zaino in mano, bacino indietro, schiena piatta.|Femorali in allungamento.
+Stacco a gambe tese con bottiglie|hinge|FL|1|10|20||bottiglie|fhb||Bottiglie lungo le gambe, scendi finché senti tirare.|Impara lo stacco.
+Stacco a una gamba con zaino|rdl1|FG|3|6|12||zaino|FHa||Su un piede con lo zaino in mano. Per gamba.|Forza ed equilibrio.
+Tallone che preme a terra|calfsit|F|1|15|30|sec|sedia|f||Seduto, spingi il tallone a terra e all'indietro. Per gamba.|Attiva i femorali.
+Calci dietro sul posto|march|F|1|20|40|sec||fa|r|Corri sul posto con i talloni ai glutei.|Femorali e fiato.
+Polpacci da seduto con zaino|calfsit|C|1|15|25||zaino|a||Seduto, zaino sulle ginocchia, alza i talloni.|La parte profonda del polpaccio.
+Polpacci sul gradino|calf|C|2|12|20||gradino|Ak||Talloni oltre il bordo, scendi bene e sali. Tieniti.|Movimento più ampio.
+Polpacci a una gamba sul gradino|calf1|C|3|8|15||gradino|Ak||Un piede sul bordo, mano al muro. Per gamba.|Il più duro a corpo libero.
+Polpacci con zaino|calf|C|2|15|25||zaino|Ak||Zaino addosso, sali in punta e pausa.|Carico in più.
+Tenuta sulle punte|calf|C|1|20|45|sec||a||Sali sulle punte e resta.|Caviglie stabili.
+Camminata sulle punte|march|C|1|30|60|sec||a|r|Cammina restando alto sulle punte.|Resistenza dei polpacci.
+Saltelli sulle punte|jump|C|2|20|40|||Ak|n|Rimbalzi piccoli con ginocchia quasi tese.|Elasticità.
+Polpacci a ginocchia piegate|squat|C|2|12|25|||ak||In mezzo squat, alza i talloni.|Lavora il soleo.
+Polpacci con punte in fuori|calf|C|1|15|25|||a||Talloni vicini, punte aperte, sali.|Cambia il punto di lavoro.
+Saltelli su un piede|jump|C|3|10|20|||Aka|n|Rimbalzi piccoli su un piede. Per gamba.|Caviglie forti.
+Squat al muro sulle punte|wallsit|CQ|3|15|40|sec||Ka||Alla sedia al muro alza i talloni.|Cosce e polpacci insieme.
+`;
+/* unisce i nuovi esercizi a quelli di prima */
+const ZONE_CODE={P:'Petto',S:'Spalle',T:'Tricipiti',D:'Dorsali',B:'Bicipiti',V:'Avambracci',A:'Addome',L:'Lombari',G:'Glutei',Q:'Quadricipiti',F:'Femorali',C:'Polpacci'};
+const EXTRA=new Set();
+/* livello: 1 facile, 2 medio, 3 difficile */
+const LV={};
+[['Piegamenti al muro;Piegamenti inclinati;Curl con asciugamano;Curl contro la gamba;Apri e chiudi le mani;Strizzata di asciugamano;Plank;Superman;Angeli proni;Bird dog;Ponte glutei;Squat;Calf raise;Appoggio a terra;Tenuta con zaino',1],
+ ['Piegamenti classici;Piegamenti larghi;Curl con zaino;Rematore con zaino;Superman con trazione;Pike push-up;Dip su sedia;Estensioni a terra;Hollow hold;Leg raise a terra;Affondi indietro;Split squat;Ponte a una gamba;Calf raise a una gamba;Verticale al muro;Planche lean;L-sit raccolto;Piegamenti a diamante',2]
+].forEach(([names,l])=>names.split(';').forEach(n=>LV[n]=l));
+Object.keys(INFO).forEach(n=>LV[n]??=3);
+for(const line of EXTRA_DATA.trim().split('\n')){
+  const [name,key,zz,level,min,max,unit,need,load,flags,how,why]=line.split('|'),zones=[...zz].map(c=>ZONE_CODE[c]);
+  INFO[name]=[key,zones,how,why];EXTRA.add(name);LV[name]=+level;
+  LIB[zones[0]].push({name,sets:3,min:+min,max:+max,rest:75,tip:how,unit:unit||undefined});
+  if(need)NEEDS[name]=need;
+  LOADS[name]=load;
+  if(flags.includes('w'))WRIST.add(name);
+  if(flags.includes('r'))ROOMY.add(name);
+  if(flags.includes('n'))NOISY.add(name);
+}
+/* dei nuovi, da soli, DOT propone solo quelli alla tua portata: fino al medio, o al livello che hai gia' fatto in quella zona */
+function reachable(n){
+  if(!EXTRA.has(n)||LV[n]<=2)return true;
+  const z=INFO[n][1][0];return history_.some(h=>h.sets.some(s=>INFO[s.name]?.[1][0]===z&&LV[s.name]>=LV[n]));
+}
+
+/* ---- dove fai fatica: si calcola dallo storico, senza salvare altro ---- */
+/* 2 obiettivo mancato, 1 raggiunto ma al limite, 0 bene. "Dura" e' la zona giusta e vale 0 */
+const hardScore=sets=>sets.some(s=>s.reps<(s.goal??def(s.name).min))?2:sets.some(s=>s.effort>=10)?1:0;
+function weakSpots(){
+  const since=Date.now()-28*DAY,by=new Map();
+  for(const h of history_.slice().reverse()){
+    if(h.light||h.date<since)continue;
+    for(const n of new Set(h.sets.map(s=>s.name))){
+      const sets=h.sets.filter(s=>s.name===n&&!s.alt);
+      if(!sets.length||!INFO[n])continue;
+      const list=by.get(n)||[];if(list.length<3)by.set(n,[...list,hardScore(sets)]);
+    }
+  }
+  return [...by].map(([name,runs])=>{
+    const stall=stalled(name);
+    /* l'ultima volta e' andata bene e non sei fermo: il punto debole e' passato */
+    if(!runs[0]&&!stall)return null;
+    const score=runs.reduce((a,v,i)=>a+v*[1,.6,.4][i],0)+(stall?1:0);
+    const missed=runs.filter(v=>v===2).length,limit=runs.filter(v=>v===1).length,of=runs.length===1?'l\u2019ultima volta':String(runs.length);
+    const why=[missed&&(runs.length===1?'obiettivo mancato':`obiettivo mancato ${many(missed,'volta','volte')} su`),limit&&!missed&&(runs.length===1?'al limite':`al limite ${many(limit,'volta','volte')} su`)].filter(Boolean)[0];
+    return {name,score,why:why?`${why} ${of}`:'fermo da 4 allenamenti'};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'it')).slice(0,2);
+}
+/* per ogni punto debole: prima il passo piu' facile della stessa scala, poi esercizi per la stessa zona, allo stesso livello o sotto */
+function helpers(weak=weakSpots()){
+  const bad=new Set(weak.map(x=>x.name)),used=new Set(bad);
+  return weak.map(spot=>{
+    const n=spot.name,zone=INFO[n][1][0],level=LV[n],picks=[];
+    const free=x=>x&&!used.has(x)&&okToday(x)&&LV[x]<=level;
+    const add=x=>{used.add(x);picks.push(x)};
+    /* prima quelli con lo stesso movimento */
+    const related=x=>+(INFO[x][0]===INFO[n][0]||x.split(' ')[0]===n.split(' ')[0]);
+    const k=ladderKey({name:n}),names=k?ladder(k):[],easier=names.slice(0,Math.max(0,names.indexOf(n))).reverse().find(free);
+    if(easier)add(easier);
+    const target=Math.max(1,level-1);
+    LIB[zone].map((e,i)=>[e.name,i]).filter(([x])=>free(x))
+      .sort((a,b)=>related(b[0])-related(a[0])||Math.abs(LV[a[0]]-target)-Math.abs(LV[b[0]]-target)||a[1]-b[1])
+      .slice(0,2-picks.length).forEach(([x])=>add(x));
+    return {...spot,zone,picks};
+  }).filter(x=>x.picks.length);
+}
+function drawWeak(){
+  const c=$('#weakcard'),list=isLight()?[]:helpers();c.hidden=!list.length;
+  if(!list.length){c.replaceChildren();return}
+  const parts=list.flatMap(x=>{
+    const u=el('ul');u.append(...x.picks.map(n=>exRow(def(n))));
+    return [el('p','weak',`${x.name}: ${x.why}.`),el('p','hint',`Per migliorare (${x.zone.toLowerCase()}):`),u];
+  });
+  const go=el('button','ghost','Allena questi');
+  /* senza "plan": e' un extra, non cambia il giro dei giorni ne' il tuo livello */
+  go.onclick=()=>begin(list.flatMap(x=>x.picks).map(def));
+  c.replaceChildren(el('div','label red','Dove fai fatica'),...parts,go);
+}
+
+/* ---- muscoli trascurati: serie a settimana in media su 14 giorni, 1 per la zona principale e mezza per le altre ---- */
+const MIN_SETS=4;
+function weekSets(){
+  const since=Date.now()-14*DAY,out=Object.fromEntries(Object.keys(LIB).map(z=>[z,0]));
+  history_.filter(h=>h.date>=since).forEach(h=>h.sets.forEach(s=>(INFO[s.name]?.[1]||[]).forEach((z,i)=>out[z]+=i?.25:.5)));
+  return out;
+}
+function neglected(used,today){
+  /* servono due settimane di storia e un allenamento recente, altrimenti manca tutto */
+  if(!history_.some(h=>h.date<Date.now()-14*DAY)||!history_.some(h=>h.date>=Date.now()-7*DAY))return [];
+  const sets=weekSets();
+  const due=new Set(today.map(n=>INFO[n]?.[1][0]));
+  return Object.keys(LIB).filter(z=>sets[z]<MIN_SETS&&!due.has(z)).sort((a,b)=>sets[a]-sets[b]).map(z=>{
+    const pick=LIB[z].map(e=>e.name).find(n=>!used.has(n)&&okToday(n)&&LV[n]<=2);
+    if(pick)used.add(pick);
+    return pick&&{zone:z,n:sets[z],pick};
+  }).filter(Boolean).slice(0,2);
+}
+/* ---- pronto a salire: due volte di fila al massimo e mai al limite ---- */
+function ready(used){
+  const since=Date.now()-28*DAY,names=[...new Set(history_.filter(h=>h.date>=since).flatMap(h=>h.sets.map(s=>s.name)))].filter(n=>INFO[n]);
+  return names.map(n=>{
+    const last=history_.filter(h=>!h.light&&h.date>=since&&h.date>(lastBreak()?.from||0)&&h.sets.some(s=>s.name===n&&!s.alt)).slice(-2),e=def(n);
+    /* nelle scale ci pensa gia' il programma */
+    if(last.length<2||neighbour(e,1)||!last.every(h=>maxed(h,e)))return null;
+    const zone=INFO[n][1][0],free=x=>x!==n&&!used.has(x)&&okToday(x)&&LV[x]===LV[n]+1;
+    const harder=LIB[zone].map(x=>x.name).filter(free),pick=harder.find(x=>INFO[x][0]===INFO[n][0]||x.split(' ')[0]===n.split(' ')[0])||harder[0];
+    if(!pick||history_.some(h=>h.date>=since&&h.sets.some(s=>s.name===pick)))return null;
+    used.add(pick);return {name:n,pick};
+  }).filter(Boolean).slice(0,2);
+}
+function drawNotes(){
+  const c=$('#notecard'),weak=isLight()?[]:helpers(),today=todayList(planId()).map(e=>e.name),used=new Set([...today,...weak.flatMap(x=>[x.name,...x.picks])]);
+  const up=isLight()?[]:ready(used),low=isLight()?[]:neglected(used,today);
+  c.hidden=!up.length&&!low.length;
+  if(c.hidden){c.replaceChildren();return}
+  const part=(text,n)=>{const u=el('ul');u.append(exRow(def(n)));return [el('p','weak',text),u]};
+  const go=el('button','ghost','Allena questi');go.onclick=()=>begin([...up,...low].map(x=>def(x.pick)));
+  c.replaceChildren(el('div','label red','DOT ha notato'),
+    ...up.flatMap(x=>part(`${x.name}: al massimo due volte di fila. Prova a salire.`,x.pick)),
+    ...low.flatMap(x=>part(`${x.zone}: in media ${x.n.toLocaleString('it-IT')} serie a settimana.`,x.pick)),go);
+}
+/* ---- dopo una pausa si riparte piu' piano: l'ultimo buco di almeno 14 giorni ---- */
+function lastBreak(){
+  const d=[...history_.map(h=>h.date),Date.now()].sort((a,b)=>a-b);
+  for(let i=d.length-1;i>0;i--)if(d[i]-d[i-1]>=14*DAY)return {from:d[i-1],days:Math.floor((d[i]-d[i-1])/DAY)};
+  return null;
+}
+/* solo per gli esercizi che non hai ancora rifatto da allora */
+function breakFor(n){
+  const b=lastBreak(),done=history_.filter(h=>h.sets.some(s=>s.name===n)).map(h=>h.date);
+  return b&&done.length&&Math.max(...done)<=b.from?b:null;
+}
+
+/* ---- altri esercizi nella scheda Zone ---- */
+const added=new Set();
+function drawMore(){
+  const box=$('#cmore'),zones=[...picked],inList=new Set(custom.map(e=>e.name));
+  const chips=zones.flatMap(z=>{
+    const rest=LIB[z].filter(e=>usable(e.name)&&(!inList.has(e.name)||added.has(e.name)));
+    if(!rest.length)return [];
+    const wrap=el('div','chips');
+    wrap.append(...rest.map(e=>{const b=el('button','',e.name);b.type='button';b.setAttribute('aria-pressed',added.has(e.name));
+      b.onclick=()=>{added.has(e.name)?added.delete(e.name):added.add(e.name);buildCustom()};return b}));
+    return [el('p','hint',`${z}: ${rest.length}`),wrap];
+  });
+  box.hidden=!chips.length;
+  box.querySelector('div').replaceChildren(...chips);
+}
+
+/* al coach vanno al massimo 80 nomi (il Worker taglia li'): prima quelli che usi, poi un po' per zona */
+function coachNames(){
+  const ok=catalog().map(e=>e.name).filter(n=>okToday(n)&&reachable(n)),set=new Set(ok);
+  const first=[...todayList(planId()).map(e=>e.name),...history_.slice(-5).flatMap(h=>h.sets.map(s=>s.name)),...helpers().flatMap(x=>x.picks)].filter(n=>set.has(n));
+  const out=new Set(first),queues=Object.keys(LIB).map(z=>ok.filter(n=>INFO[n][1][0]===z));
+  for(let i=0;out.size<80&&queues.some(q=>i<q.length);i++)for(const q of queues)if(q[i]&&out.size<80)out.add(q[i]);
+  return [...out].slice(0,80);
+}
+
+/* nomi inglesi dei nuovi piu' cercati */
+Object.assign(ALIAS,{'Plank laterale':'side plank','Sedia al muro':'wall sit','Spinta di bacino sul divano':'hip thrust','Gradino con salita':'step up','Squat sumo':'sumo squat',"Calci all'indietro a terra":'glute kickback','Crunch inverso':'reverse crunch','Bicicletta':'bicycle crunch','Affondi laterali':'side lunge','Dip a terra':'floor dip'});
 let viewChoice=null;
 /* disegna la posa dentro root, con i tasti per cambiare vista; restituisce la funzione che ferma tutto */
 function player(root,key){
-  let view=viewChoice||(FRONT_DEFAULT.includes(key)?'front':'side'),m=0,raf=0;
+  const only=SIDEONLY.includes(key)?'side':FRONTONLY.includes(key)?'front':null;
+  let view=only||viewChoice||(FRONT_DEFAULT.includes(key)?'front':'side'),m=0,raf=0;
   root.innerHTML=`<svg viewBox="0 0 200 134" role="img" aria-label="Animazione dell'esercizio"><path d="M8 130 H192" stroke="#555" stroke-width="3" stroke-dasharray="0 7" stroke-linecap="round"/>
     <g class="props" fill="#444"></g><g class="pose" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 6.5"></g></svg><div class="seg views"></div>`;
   const pose_=root.querySelector('.pose'),draw=()=>{pose_.innerHTML=figureAt(key,m,view)};
-  const buttons=[['side','Di lato'],['front','Di fronte']].map(([id,label])=>{
+  const buttons=[['side','Di lato'],['front','Di fronte']].filter(v=>!only||v[0]===only).map(([id,label])=>{
     const b=el('button','',label);b.type='button';b.dataset.id=id;b.onclick=()=>{view=viewChoice=id;show()};return b});
   root.querySelector('.views').append(...buttons);
   function show(){
@@ -1758,7 +2208,7 @@ function openInfo(name){
     <div class="card" style="margin-top:10px"><div class="label">A cosa aiuta</div><p id="iwhy"></p><div class="chips" id="izones"></div>
       <svg viewBox="0 0 300 342" style="margin-top:12px">${$('#body').innerHTML}</svg></div></div>`;
   o.querySelector('h2').textContent=name;$('#ihow').textContent=how;$('#iwhy').textContent=why;
-  $('#ineed').textContent=NEEDS[name]?'Serve: '+NEEDS[name]:'Non serve nulla';
+  $('#ineed').textContent=(NEEDS[name]?'Serve: '+NEEDS[name]:'Non serve nulla')+(EXTRA.has(name)?' · disegno indicativo':'');
   $('#izones').append(...zones.map(z=>el('span','tag',z)));
   paintBody(o,zones);
   $('#iclose').onclick=closeInfo;o.hidden=false;o.scrollTop=0;

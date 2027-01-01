@@ -16,8 +16,8 @@ Un coach di calisthenics da fare a casa, senza attrezzi o con quello che hai: un
 
 ## Cosa fa
 
-- **Oggi**: propone l'allenamento del giorno, a rotazione fra spinta, trazione e gambe. Gli obiettivi cambiano in base a com'è andata l'ultima volta. Con *Adatta oggi* tieni conto di poco tempo, poco spazio, silenzio o zone da lasciare a riposo.
-- **Zone**: tocchi i muscoli e nasce un allenamento su misura.
+- **Oggi**: propone l'allenamento del giorno, a rotazione fra spinta, trazione e gambe. Gli obiettivi cambiano in base a com'è andata l'ultima volta. Con *Adatta oggi* tieni conto di poco tempo, poco spazio, silenzio o zone da lasciare a riposo. *Dove fai fatica* ti propone esercizi per migliorare dove non raggiungi l'obiettivo o arrivi al limite. *DOT ha notato* segnala i muscoli sotto le 4 serie a settimana (media di 14 giorni) e gli esercizi pronti per un livello in più; dopo 14 giorni di pausa gli obiettivi ripartono più bassi.
+- **Zone**: tocchi i muscoli e nasce un allenamento su misura. Con *Altri esercizi* ne aggiungi altri, fra più di 250.
 - **Skill**: percorsi a passi verso verticale, L-sit, planche e altro, con badge da sbloccare.
 - **Dati**: grafici, record, storico e backup.
 - **Coach**: il pallino rosso. Risponde alle domande, spiega gli esercizi e crea allenamenti da avviare con un tocco.
