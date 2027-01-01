@@ -107,6 +107,35 @@ summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;list-
 .ptop{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ptop b{font-size:18px}
 .weak{margin-top:12px;font-weight:700}#weakcard .row b,#notecard .row b{white-space:nowrap}#cmore{margin-top:10px}#cmore .chips button{font-size:12px}
+#face{display:block;width:var(--d);height:var(--d);border-radius:50%;background:var(--red);animation:float 3.2s ease-in-out infinite}
+#face:before{content:'';position:absolute;inset:calc(var(--d) * -.09);border-radius:50%;border:calc(var(--d) * .03) dotted var(--red);opacity:.5;animation:spin 14s linear infinite}
+#face .eyes{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:calc(var(--d) * .16);translate:calc(var(--ex,0px) * var(--k)) calc(var(--ey,0px) * var(--k));transition:translate .55s cubic-bezier(.45,0,.25,1)}
+#face .eyes i{width:calc(var(--d) * .15);height:calc(var(--d) * .22);border-radius:50%;background:var(--on);animation:blink 4s infinite}
+/* la bocca c'e' solo quando pensa o risponde, sempre al centro sotto gli occhi */
+#face .mouth{position:absolute;left:50%;top:79%;translate:-50% 0;box-sizing:border-box;width:0;height:0;background:var(--on);border-radius:50%;opacity:0;transition:opacity .2s}
+#face.think .eyes,#face.talk .eyes{bottom:calc(var(--d) * .14)}
+#face.talk .eyes{translate:0 0}
+#face.think .eyes{animation:ponder 2.4s ease-in-out infinite}
+#face.think:before{animation-duration:3s;opacity:.9}
+#face.think .mouth{opacity:1;width:calc(var(--d) * .13);height:calc(var(--d) * .045);border-radius:99px}
+#face.talk .mouth{opacity:1;width:calc(var(--d) * .17);height:calc(var(--d) * .04);animation:talk .21s ease-in-out infinite alternate}
+/* telefono: grande a chat vuota, poi piccolo e fermo in alto al centro, come il pallino */
+@media not all and (min-width:700px) and (min-height:500px){
+  #face{position:fixed;z-index:3;top:calc(12px + env(safe-area-inset-top));left:calc(50% - 23px);--d:46px;--k:1.2}
+  #coach:has(#msgs>.msg:only-child) #face{position:relative;top:auto;left:auto;margin:10px auto 28px;--d:130px;--k:3}
+  #coach:has(#msgs>.msg:nth-child(2)):before{content:'';position:fixed;z-index:1;left:0;right:0;top:0;height:calc(64px + env(safe-area-inset-top));background:#000;border-bottom:1px solid var(--line)}
+  #msgs .msg{scroll-margin-top:calc(74px + env(safe-area-inset-top))}
+}
+@keyframes ponder{25%{translate:-7% -6%}75%{translate:7% -6%}}
+@keyframes talk{to{height:calc(var(--d) * .12)}}
+.msg.rich{white-space:normal;line-height:1.55}
+.rich h4{margin:16px 0 6px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--red);border-bottom:1px solid var(--line);padding-bottom:5px}
+.rich p{margin:6px 0}.rich>:first-child{margin-top:0}.rich>p:last-of-type{margin-bottom:0}
+.rich .li,.rich .fix{position:relative;padding-left:1.6em}
+.rich .li:before,.rich .fix:before{content:'–';position:absolute;left:0;color:var(--red)}
+.rich .num:before{content:attr(data-n)}.rich .no:before{content:'✕'}.rich .fix:before{content:'→';color:var(--fg)}
+.rich .fix{color:var(--mute);margin-top:0}
+.rich u{text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
 .tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;white-space:nowrap}
 .sub,.hint{font-size:12px;color:var(--mute)}
 .now-box{display:block;background:#1f1f1f;border-radius:18px;padding:12px 14px;margin-top:10px}
@@ -277,8 +306,11 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
   #msgs>.msg:first-child{margin-top:auto}
   .msg{max-width:min(82%,680px);padding:15px 20px}
   .msg.fig{width:min(100%,480px);scroll-margin-top:0}
-  /* chat ancora vuota: il coach in grande */
-  #msgs:has(>.msg:only-child):before{content:'';flex:1;min-height:180px;background:radial-gradient(ellipse 12px 18px at calc(50% - 25px) 50%,var(--on) 97%,transparent),radial-gradient(ellipse 12px 18px at calc(50% + 25px) 50%,var(--on) 97%,transparent),radial-gradient(circle 80px at 50% 50%,var(--red) 99%,transparent)}
+  /* il coach in grande: sta sopra la chat, piu' piccolo quando si parla. --d e' il diametro */
+  #coach{grid-template:"list head" auto "list state" auto "list face" auto "list msgs" minmax(160px,1fr) "list quick" auto "list ask" auto "list note" auto "list conf" auto/248px minmax(0,1fr)}
+  #coach:has(#msgs>.msg:only-child){grid-template-rows:auto auto minmax(190px,1fr) auto auto auto auto auto}
+  #face{grid-area:face;place-self:center;position:relative;--d:76px;--k:2;margin:6px 0 20px}
+  #coach:has(#msgs>.msg:only-child) #face{--d:160px;--k:4}
   #msgs>.msg:only-child{margin:0 auto;font-size:20px}
   #quick{grid-area:quick;margin:0;gap:8px}#quick button{padding:13px 16px;font-size:12px;letter-spacing:0}#quick>:first-child{display:none}
   #ask{grid-area:ask}#ask input{font-size:17px;padding:17px 22px}#ask button{padding:17px 26px}
@@ -492,6 +524,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
   <div class="over" id="coach" hidden>
     <div class="head"><h2>Coach</h2><button id="cclose">Chiudi</button></div>
     <p class="label red" id="aistate" style="margin-bottom:10px"></p>
+    <div id="face" aria-hidden="true"><span class="eyes"><i></i><i></i><span class="mouth"></span></span></div>
     <div id="msgs" aria-live="polite"></div>
     <div class="chips" id="quick"></div>
     <form id="ask"><input id="q" placeholder="Scrivi una domanda" aria-label="Domanda" autocomplete="off"><button>Invia</button></form>
@@ -515,7 +548,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 <script>
 /* versione: deve essere lo stesso numero di CACHE in sw.js */
-const VERSION=23;
+const VERSION=24;
 /* ---- impostazioni, solo su questo dispositivo ---- */
 /* colore, testo leggibile sopra */
 const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
@@ -1423,7 +1456,13 @@ function summary(){
 const AIKEY='dot-ai';
 let chat=[],busy=false;
 function aiConf(){try{const c=JSON.parse(localStorage.getItem(AIKEY));return c&&c.url&&c.key?c:null}catch{return null}}
-function say(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('#msgs').append(d);if(!$('#coach').hidden)d.scrollIntoView({block:'nearest'});return d}
+/* il viso in grande: pensa mentre aspetta, poi muove la bocca per un po', secondo la lunghezza della risposta */
+let moodTimer=0;
+function mood(name,ms){
+  const f=$('#face');clearTimeout(moodTimer);f.className=name||'';
+  if(ms)moodTimer=setTimeout(()=>f.className='',ms);
+}
+function say(text,me){if(!me)mood($('#coach').hidden?'':'talk',Math.min(6000,1200+text.length*18));const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('#msgs').append(d);if(!$('#coach').hidden)d.scrollIntoView({block:'nearest'});return d}
 function aiState(){const on=!!aiConf();$('#aistate').textContent=on?'AI collegata':'AI non collegata';$('#aioff').hidden=!on;if(!on)$('#aiconf').open=true}
 /* dei percorsi il coach puo' proporre solo i passi superati e quello attuale */
 function catalog(){const all=[...Object.values(LIB).flat().filter(e=>reachable(e.name)||added.has(e.name)),...paths().flatMap(([,s])=>s.slice(0,reached(s)+1).map(x=>def(x[0])))].filter(e=>usable(e.name));return [...new Map(all.map(e=>[e.name,e])).values()]}
@@ -1447,11 +1486,45 @@ function aiWhy(d){
   const why={401:'la chiave non è valida',403:'la chiave non è autorizzata',404:'il modello non è disponibile',410:'il modello non è più disponibile'}[d.status];
   return 'NVIDIA ha rifiutato la richiesta'+(d.status?' (codice '+d.status+')':'')+(why?': '+why+'.':'.');
 }
+/* impagina la risposta del coach: titoli, trattini e parole sottolineate. Solo nodi di testo, mai innerHTML */
+function inline(node,text){
+  text.split(/(\*\*[^*]+\*\*|__[^_]+__)/).forEach((p,i)=>{
+    if(!p)return;
+    node.append(i%2?el('u','',p.slice(2,-2)):p.replace(/\*\*|__|`/g,''));
+  });
+  return node;
+}
+function rich(box,text){
+  const out=[];let errors=false;
+  const add=(tag,cls,t)=>out.push(inline(el(tag,cls),t));
+  for(let line of text.split('\n')){
+    line=line.trim();if(!line||/^[-_*=]{3,}$/.test(line))continue;
+    let m;
+    const plain=line.replace(/\*\*|__/g,'');
+    if(m=plain.match(/^(?:[-•*]\s*)?Errore[^:]{0,4}:\s*(.+?)\s*Correzione:\s*(.+)$/i)){
+      if(!errors){add('h4','','Errori da evitare');errors=true}
+      add('p','li no',m[1]);add('p','fix',m[2]);continue;
+    }
+    if(m=line.match(/^#+\s*(.+?):?$/)){add('h4','',m[1].replace(/\*\*|__/g,''));continue}
+    if(m=line.match(/^(?:[-•–]|\*(?!\*))\s*(.+)$/)){add('p','li',m[1]);continue}
+    if(m=line.match(/^(\d{1,2})[.)]\s+(.+)$/)){add('p','li num',m[2]);out[out.length-1].dataset.n=m[1]+'.';continue}
+    if((m=line.match(/^(?:\*\*)?([A-ZÀ-Ý][^:.!?*]{1,40}?)(?:\*\*)?:(?:\*\*(?=\s|$))?\s*(.*)$/))&&m[1].split(/\s+/).length<=6){
+      add('h4','',m[1]);
+      const parts=m[2].split(/(?<=[.!?;])\s+/).filter(Boolean);
+      parts.forEach(p=>add('p',parts.length>1?'li':'',p));
+      continue;
+    }
+    add('p','',line);
+  }
+  box.classList.add('rich');box.replaceChildren(...out);
+}
 function showAnswer(text){
   const m=text.match(/^\W*ALLENAMENTO:(.*)$/mi);
   const byName=new Map(catalog().map(e=>[e.name.toLowerCase(),e]));
   const found=m?[...new Set(m[1].split(';').map(n=>byName.get(n.replace(/[.*]+/g,'').trim().toLowerCase())).filter(Boolean))]:[];
   const box=say((found.length?text.replace(m[0],''):text).trim()||'Ecco l’allenamento.');
+  if(found.length||text.trim())rich(box,(found.length?text.replace(m[0],''):text).trim()||'Ecco l’allenamento.');
+  if(!$('#coach').hidden)box.scrollIntoView({block:'start'});
   if(!found.length)return;
   const b=document.createElement('button');b.className='go';b.textContent='Inizia: '+found.map(e=>e.name).join(', ');
   b.onclick=()=>{$('#cclose').click();begin(found)};
@@ -1487,7 +1560,7 @@ async function explain(name,own){
   $('#msgs').append(c);fig=[root,key];playFig();c.scrollIntoView({block:'start'});
   if(!aiConf()){say('Questa è la scheda breve. Per la spiegazione completa collega l’AI qui sotto.');aiState();c.scrollIntoView({block:'start'});return}
   await ask(`${own?own+'\n':''}Spiegami come fare bene l'esercizio "${name}". Scheda dell'app: ${how} A cosa serve: ${why} Muscoli: ${zones.join(', ')}.${need?` Serve: ${need}.`:''}
-Dimmi, in quest'ordine: posizione di partenza; movimento passo per passo; respirazione; i tre errori più comuni e come correggerli; come capisco che lo sto facendo bene. Frasi brevi, una per riga. Resta coerente con la scheda e non proporre un allenamento.`,true);
+Dimmi, in quest'ordine: posizione di partenza; movimento passo per passo; respirazione; i tre errori più comuni e come correggerli; come capisco che lo sto facendo bene. Frasi brevi. Impagina così: titolo con due punti su una riga, sotto un punto per riga col trattino, parole chiave tra **asterischi**; per gli errori: Errore: … Correzione: … Resta coerente con la scheda e non proporre un allenamento.`,true);
   c.scrollIntoView({block:'start'});
 }
 function drawPicker(){
@@ -1507,7 +1580,7 @@ async function ask(t,shown){
   if(busy)return;
   const conf=aiConf();
   if(!conf){say('Prima collega l’AI qui sotto.');aiState();return}
-  busy=true;if(!shown)say(t,true);const wait=say('Sto pensando…');
+  busy=true;if(!shown)say(t,true);const wait=say('Sto pensando…');mood('think');
   const messages=[...chat,{role:'user',content:t}].slice(-8).map(m=>({...m,content:m.content.slice(0,1200)}));
   try{
     const res=await fetch(conf.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+encodeURIComponent(conf.key)},body:JSON.stringify({messages,context:aiContext()}),signal:AbortSignal.timeout(75000)});
@@ -2480,7 +2553,7 @@ syncNow();
 
 /* ---- il pallino guarda dove tocchi ed esulta a fine serie ---- */
 const buddy=$('#buddy');let watching=0,cheering=0,glance=0;
-function gaze(x,y){buddy.style.setProperty('--ex',x.toFixed(1)+'px');buddy.style.setProperty('--ey',y.toFixed(1)+'px')}
+function gaze(x,y){for(const el_ of [buddy,$('#face')]){el_.style.setProperty('--ex',x.toFixed(1)+'px');el_.style.setProperty('--ey',y.toFixed(1)+'px')}}
 /* quando non tocchi niente si guarda intorno, sempre con lo stesso movimento morbido */
 const GLANCES=[[0,0],[-3.5,0],[0,0],[3.5,0],[0,-2.5],[0,0],[2,2.5]];
 function wander(){
