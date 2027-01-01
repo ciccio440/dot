@@ -48,7 +48,14 @@ li.row:last-child{border:0}
 .dots i.now{background:var(--red)}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:4px;width:min(398px,calc(100% - 24px));background:#101010;border:1px solid var(--line);border-radius:99px;padding:6px}
 nav button{flex:1;border:0;padding:18px 0;background:none;color:var(--mute);font-size:15px;letter-spacing:.5px}
-nav button[aria-current=true]{background:var(--fg);color:#000}
+nav{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+nav button{position:relative;z-index:1;transition:color .2s}
+nav .pill{position:absolute;left:0;top:0;border-radius:99px;background:var(--fg);pointer-events:none}
+nav.slide .pill{transition:translate .38s cubic-bezier(.3,1.25,.4,1),scale .2s,width .2s,height .2s,background .2s}
+nav.press .pill{scale:1.06 1.1}
+nav.drag .pill{transition:translate .08s linear,scale .2s}
+nav button.lit{color:#000}
+nav button:active{transform:none}
 .over{position:fixed;inset:0;margin:auto;overflow:auto;z-index:5;padding-bottom:30px}
 .step{display:flex;align-items:center;justify-content:center;gap:22px;margin:16px 0}
 .step button{width:58px;height:58px;padding:0;font-size:24px}
@@ -288,7 +295,8 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
   #buddy i{width:9px;height:13px}
   #buddy[hidden]{display:flex!important}
   body:has(#workout:not([hidden])) #buddy{left:calc(50% - 28px);top:calc(24px + var(--st));width:56px;height:56px}
-  body:has(#coach:not([hidden])) nav button[aria-current=true]{background:#242424;color:var(--fg)}
+  body:has(#coach:not([hidden])) nav .pill{background:#242424}
+  body:has(#coach:not([hidden])) nav button.lit{color:var(--fg)}
   body:has(#coach:not([hidden])) .rail span{color:var(--fg)}
   #tune{left:calc((var(--side) - 50px)/2);right:auto;top:auto;bottom:calc(24px + var(--sb));width:50px;height:50px}
   #ver{left:10px;width:calc(var(--side) - 20px);top:auto;bottom:calc(88px + var(--sb));margin:0;padding:6px 4px;text-align:center}
@@ -548,7 +556,7 @@ main{position:fixed;inset:0;max-width:none;overflow-y:auto;overflow-x:hidden;-we
 
 <script>
 /* versione: deve essere lo stesso numero di CACHE in sw.js */
-const VERSION=24;
+const VERSION=25;
 /* ---- impostazioni, solo su questo dispositivo ---- */
 /* colore, testo leggibile sopra */
 const ACCENTS={rosso:['#e0202a','#fff'],arancio:['#ff7a1a','#000'],oro:['#f5c518','#000'],verde:['#2fd06b','#000'],azzurro:['#26b8f0','#000'],viola:['#8b4dff','#fff'],rosa:['#ff4f9a','#000']};
@@ -623,6 +631,56 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==b.dataset.tab);
   document.querySelector('main').scrollTo(0,0);
 });
+
+/* barra come su iOS: il segno bianco scivola, e tenendo premuto lo trascini col dito */
+(()=>{
+  const nav=document.querySelector('nav'),tabs=[...nav.querySelectorAll('button')],pill=document.createElement('i');
+  pill.className='pill';pill.setAttribute('aria-hidden','true');nav.prepend(pill);
+  let start=null,drag=false,over=null;
+  const vertical=()=>getComputedStyle(nav).flexDirection==='column';
+  const current=()=>tabs.find(b=>b.getAttribute('aria-current')==='true');
+  function put(b,x,y){
+    tabs.forEach(t=>t.classList.toggle('lit',t===b));
+    pill.style.opacity=b?1:0;if(!b)return;
+    pill.style.width=b.offsetWidth+'px';pill.style.height=b.offsetHeight+'px';
+    pill.style.translate=`${x??b.offsetLeft}px ${y??b.offsetTop}px`;
+  }
+  const place=()=>{if(!drag)put(current())};
+  function follow(e){
+    const r=nav.getBoundingClientRect(),v=vertical(),first=tabs[0],last=tabs[tabs.length-1];
+    const p=v?e.clientY-r.top-nav.clientTop:e.clientX-r.left-nav.clientLeft;
+    const mid=t=>v?t.offsetTop+t.offsetHeight/2:t.offsetLeft+t.offsetWidth/2;
+    over=tabs.reduce((a,t)=>Math.abs(mid(t)-p)<Math.abs(mid(a)-p)?t:a);
+    const clamp=(n,a,z)=>Math.max(a,Math.min(z,n));
+    if(v)put(over,over.offsetLeft,clamp(p-over.offsetHeight/2,first.offsetTop,last.offsetTop));
+    else put(over,clamp(p-over.offsetWidth/2,first.offsetLeft,last.offsetLeft),over.offsetTop);
+  }
+  function end(choose){
+    if(!start)return;
+    const b=drag&&choose?over:null;
+    start=null;drag=false;nav.classList.remove('press','drag');
+    if(b&&b!==current())b.click();
+    place();
+  }
+  nav.addEventListener('pointerdown',e=>{
+    if(e.button||!e.isPrimary)return;
+    start={x:e.clientX,y:e.clientY,id:e.pointerId};nav.classList.add('press');
+  });
+  nav.addEventListener('pointermove',e=>{
+    if(!start||e.pointerId!==start.id)return;
+    if(!drag){
+      if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)return;
+      drag=true;nav.classList.add('drag');nav.setPointerCapture(e.pointerId);
+    }
+    follow(e);
+  });
+  nav.addEventListener('pointerup',()=>end(true));
+  nav.addEventListener('pointercancel',()=>end(false));
+  nav.addEventListener('pointerleave',()=>{if(!drag)end(false)});
+  new MutationObserver(place).observe(nav,{subtree:true,attributeFilter:['aria-current']});
+  new ResizeObserver(place).observe(nav);
+  place();requestAnimationFrame(()=>requestAnimationFrame(()=>nav.classList.add('slide')));
+})();
 
 /* skill calisthenics: [nome, obiettivo, unita'] */
 const PATHS=[
@@ -1301,7 +1359,13 @@ function ring(title,sec,sub,button,next){
   const tick=()=>{
     const left=Math.max(0,Math.ceil((end-Date.now())/1000));
     box.querySelectorAll('.ring circle').forEach((c,i)=>c.setAttribute('fill',i<left/sec*60?'var(--red)':'#2b2b2b'));
-    if($('#t').textContent!==String(left)){$('#t').textContent=left;if(left<=3)beep(left?660:990,left?.12:.4)}
+    if($('#t').textContent!==String(left)){
+      $('#t').textContent=left;
+      const pause=title==='Recupero',e=cur[w.ex];
+      if(pause&&sec>=40&&left===Math.round(sec/2)){sound('half');speak(`Metà recupero, ancora ${left} secondi`)}
+      else if(pause&&sec>15&&left===10){sound('ten');speak(`Dieci secondi. Poi ${e.name}, serie ${w.set+1} di ${e.sets}`)}
+      else if(left&&left<=3){sound('tick');speak(String(left))}
+    }
     if(!left){navigator.vibrate?.(300);next()}
   };
   timer=setInterval(tick,250);tick();
@@ -1381,11 +1445,16 @@ function warmup(list,i=0){
     <div class="duo pair"><div class="card work" id="wplayer"></div><div class="time"><div class="clock" id="clock">${m.secs}</div><p class="label" style="text-align:center">secondi</p></div>
     <button class="primary" id="wnext">Avanti</button><button class="ghost" id="wskip">Salta il riscaldamento</button></div><p class="hint" style="margin-top:8px;text-align:center">Se fa male, passa avanti.</p>`;
   $('#quit').onclick=quit;$('#wnext').onclick=next;$('#wskip').onclick=countdown;box.scrollTop=0;
-  timer=setInterval(()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));$('#clock').textContent=left;if(!left){beep(990,.3);navigator.vibrate?.(200);next()}},250);
+  let shown=-1;sound('next');speak(`${m.name}, ${m.secs} secondi`);
+  timer=setInterval(()=>{
+    const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+    if(left!==shown){shown=left;$('#clock').textContent=left;if(left===10&&m.secs>15){sound('ten');speak('Dieci secondi')}else if(left&&left<=3){sound('tick');speak(String(left))}}
+    if(!left){navigator.vibrate?.(200);next()}
+  },250);
   stopPose=player($('#wplayer'),m.key);
 }
-function countdown(){ring('Preparati',10,'','Inizia subito',work);upNext()}
-function rest(sec){ring('Recupero',sec,'','Salta',work);upNext()}
+function countdown(){ring('Preparati',10,'','Inizia subito',work);upNext();speak('Preparati. '+cur[w.ex].name)}
+function rest(sec){ring('Recupero',sec,'','Salta',work);upNext();sound('rest');speak(`Recupero, ${sec} secondi`)}
 /* mentre riposi vedi gia' cosa ti aspetta */
 function upNext(){
   const e=cur[w.ex],key=INFO[e.name]?.[0],c=el('div','card upnext'),h=el('h2','',e.name),fig=el('div'),t=el('p','target'),then=cur[w.ex+1];
@@ -1419,17 +1488,24 @@ function work(){
   /* nelle tenute il cronometro parte solo dopo il tempo per mettersi in posizione */
   const ready=Date.now()+S.prep*1000;let start=e.unit?0:Date.now(),shown=-1;
   const secs=()=>Math.floor((Date.now()-start)/1000);
-  const go=()=>{start=Date.now();shown=-1;$('#clock').classList.remove('prep');$('#wlabel').textContent='secondi';$('#made').textContent='Ho finito';beep(990,.4);speak('Via')};
-  if(!start){$('#clock').classList.add('prep');$('#wlabel').textContent='Mettiti in posizione';$('#made').textContent='Parti subito'}
+  const go=()=>{start=Date.now();shown=-1;$('#clock').classList.remove('prep');$('#wlabel').textContent='secondi';$('#made').textContent='Ho finito';sound('go');speak(`Via. ${e.goal} secondi`)};
+  if(!start){$('#clock').classList.add('prep');$('#wlabel').textContent='Mettiti in posizione';$('#made').textContent='Parti subito';speak('Mettiti in posizione')}
+  else{sound('go');speak(`${e.name}, serie ${w.set+1} di ${e.sets}. ${e.goal} ripetizioni`)}
   const tick=()=>{
     if(!start){
       const left=Math.max(0,Math.ceil((ready-Date.now())/1000));if(!left){go();return}
-      if(left!==shown){shown=left;$('#clock').textContent=left;if(left<=3){beep(660,.12);speak(String(left))}}
+      if(left!==shown){shown=left;$('#clock').textContent=left;if(left<=3){sound('tick');speak(String(left))}}
       return;
     }
     const s=secs();if(s===shown)return;shown=s;$('#clock').textContent=s;if(!e.unit||!s)return;
-    if(s===e.goal){beep(990,.5);navigator.vibrate?.(300);speak('Obiettivo!')}
-    else if(e.goal<=15&&s<e.goal||s%5===0)speak(String(s));
+    /* si conta quanto manca, non quanto e' passato */
+    const left=e.goal-s;
+    if(!left){sound('done');navigator.vibrate?.(300);speak('Tempo! Obiettivo raggiunto')}
+    else if(left<0){if(s%10===0){sound('tick');speak(`${-left} secondi in più`)}}
+    else if(left<=5){sound('tick');speak(String(left))}
+    else if(e.goal>=20&&s===Math.floor(e.goal/2)){sound('half');speak(`Metà, mancano ${left}`)}
+    else if(left===10&&e.goal>15){sound('ten');speak('Mancano dieci')}
+    else if(left%10===0)speak(`Mancano ${left}`);
   };
   timer=setInterval(tick,100);tick();
   $('#made').onclick=()=>{if(!start){go();return}showSet(e.unit?Math.max(0,secs()-S.trim):undefined)};
@@ -1442,6 +1518,7 @@ function summary(){
   const fresh=S.badges?badges().filter(b=>isGot(b)&&!had.has(b.id)):[];
   /* obiettivo della prossima volta, con la stessa regola della schermata iniziale */
   const advice=(w.plan?tuneList(planList(w.plan)):cur.map(({light,alt,...e})=>e)).map(propose).map(e=>[(e.after?'Nuovo: ':'')+e.name,(e.alt||e.light?e.sets+' serie da ':'')+amount(e.goal,e.unit?'s':'')]);
+  sound('finish');speak('Allenamento finito. Bravo');
   box.innerHTML=head('Fine')+`<h2>Fatto<span class="red">.</span></h2><p class="label">${w.done.length} serie registrate</p>
     <div class="card" style="margin-top:14px"><div class="label">Obiettivo della prossima volta</div><ul id="adv"></ul></div><button class="primary" id="home">Torna a oggi</button>`;
   $('#adv').append(...advice.map(a=>row(...a)));
@@ -2337,7 +2414,7 @@ function drawSettings(){
   const reset=el('button','ghost','Ripristina impostazioni');reset.onclick=()=>{if(confirm('Riportare le impostazioni a quelle iniziali? Gli allenamenti non si toccano.')){S={...DEFAULTS};setOption('accent',S.accent)}};
   const cols=el('div','cols');cols.append(card('Colore dell’app',colors),
     card('Badge',list(sw('badges','Mostra i badge'),...(S.badges?[sw('shine','Riflessi','La luce che scorre sul metallo')]:[])),...metal),
-    card('Allenamento',list(sw('warm','Riscaldamento','Scelto in base agli esercizi che farai'),sw('sound','Suoni'),...(S.sound?[sw('voice','Voce','Conta i secondi nelle tenute')]:[]),sw('party','Festa a fine serie'),sw('auto','Reagisci agli stalli','Cambia le serie se sei fermo e propone la settimana leggera')),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
+    card('Allenamento',list(sw('warm','Riscaldamento','Scelto in base agli esercizi che farai'),sw('sound','Suoni'),...(S.sound?[sw('voice','Voce','Dice quanto manca e cosa viene dopo')]:[]),sw('party','Festa a fine serie'),sw('auto','Reagisci agli stalli','Cambia le serie se sei fermo e propone la settimana leggera')),...(S.sound?[Object.assign(el('button','ghost','Ascolta i suoni'),{onclick:playDemo})]:[]),el('p','hint','Recupero fra le serie'),chips('rest',RESTS)),
     card('Tenute',el('p','hint','Tempo per metterti in posizione'),chips('prep',PREPS),el('p','hint','Secondi da togliere per tornare al telefono'),chips('trim',TRIMS)),
     pushCard(),
     card('Aspetto',list(sw('motion','Animazioni'),sw('grid','Puntini sullo sfondo'),sw('version','Versione in alto','Se c’è un aggiornamento compare comunque'))),
@@ -2448,12 +2525,28 @@ let audio=null;
 let voiceReady=false; /* anche la voce su iPhone parte solo se il primo suono nasce da un tocco */
 function unlockAudio(){if(!voiceReady&&'speechSynthesis' in window)try{voiceReady=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume()}catch{}}
 document.addEventListener('pointerdown',unlockAudio);
-function beep(freq,len){
+function beep(freq,len,after=0,wave='sine'){
   if(!audio||audio.state!=='running'||!S.sound||adaptNow().quiet)return;
-  const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime;
-  o.frequency.value=freq;g.gain.setValueAtTime(.25,now);g.gain.exponentialRampToValueAtTime(.001,now+len);
+  const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime+after;
+  o.type=wave;o.frequency.value=freq;g.gain.setValueAtTime(.25,now);g.gain.exponentialRampToValueAtTime(.001,now+len);
   o.connect(g).connect(audio.destination);o.start(now);o.stop(now+len);
 }
+/* un suono diverso per ogni momento, cosi' si riconosce senza guardare: [nota, durata, quando] */
+const SOUNDS={
+  tick:[[660,.12]],                                            /* ultimi secondi */
+  go:[[660,.12],[990,.35,.13]],                                /* si parte: sale */
+  rest:[[660,.15],[440,.3,.16]],                               /* recupero: scende */
+  half:[[520,.14],[520,.14,.2]],                               /* meta' */
+  ten:[[780,.09],[780,.09,.14],[780,.09,.28]],                 /* mancano dieci secondi */
+  done:[[660,.14],[880,.14,.15],[1320,.5,.3]],                 /* tempo finito o obiettivo */
+  next:[[880,.1],[660,.2,.11]],                                /* movimento successivo del riscaldamento */
+  finish:[[523,.16],[659,.16,.17],[784,.16,.34],[1047,.7,.51]] /* allenamento finito */
+};
+function sound(name){SOUNDS[name].forEach(n=>beep(n[0],n[1],n[2]||0,'triangle'))}
+/* prova dalle impostazioni: suono e nome, uno dopo l'altro */
+const DEMO=[['go','Si parte'],['half','Metà'],['ten','Mancano dieci secondi'],['tick','Ultimi secondi'],['done','Tempo finito'],['rest','Recupero'],['finish','Allenamento finito']];
+let demo=[];
+function playDemo(){demo.forEach(clearTimeout);demo=DEMO.map(([k,t],i)=>setTimeout(()=>{sound(k);speak(t)},i*1800))}
 
 /* schermo acceso durante l'allenamento */
 let lock=null,training=false;
