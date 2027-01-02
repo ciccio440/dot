@@ -8,7 +8,7 @@ Un coach di calisthenics da fare a casa, senza attrezzi o con quello che hai: un
 
 | Oggi | Allenamento | Zone |
 |:---:|:---:|:---:|
-| <img src="docs/oggi.png" width="240" alt="Schermata Oggi con l'elenco degli esercizi e il pulsante Start"> | <img src="docs/allenamento.png" width="240" alt="Esercizio in corso con l'omino animato e il cronometro"> | <img src="docs/zone.png" width="240" alt="Corpo a puntini con petto e addome selezionati"> |
+| <img src="docs/oggi.png" width="240" alt="Schermata Oggi con l'elenco degli esercizi e il pulsante Start"> | <img src="docs/allenamento.png" width="240" alt="Esercizio in corso con la figura animata e il cronometro"> | <img src="docs/zone.png" width="240" alt="Corpo a puntini con petto e addome selezionati"> |
 | **Skill** | **Badge** | **Dati** |
 | <img src="docs/skill.png" width="240" alt="Percorsi Verticale e L-sit con il livello raggiunto"> | <img src="docs/badge.png" width="240" alt="Medaglie sbloccate e da sbloccare"> | <img src="docs/dati.png" width="240" alt="Grafici delle serie per settimana e dell'andamento"> |
 
@@ -92,6 +92,8 @@ Premi **Deploy** per salvare.
 
 In alto deve comparire **AI collegata**. Vuol dire che i dati sono salvati: la conferma vera è la risposta del coach.
 
+Se il modello non viene usato per un po', la prima risposta può essere lenta. Per questo DOT, mentre è aperta, manda una richiesta minima al minuto e scrive **AI pronta** quando il modello risponde. Per tenerlo sveglio anche ad app chiusa, nel Worker vai in **Settings**, **Triggers**, **Cron Triggers** e aggiungi `* 5-21 * * *`: una richiesta al minuto dalle 5 alle 21 UTC. Conta nei limiti del tuo account NVIDIA.
+
 Ripeti questo passo su ogni dispositivo.
 
 <br clear="all">
@@ -140,6 +142,7 @@ L'avviso arriva solo se sei indietro con la settimana: da mercoledì in poi e al
 | `NVIDIA_KEY` | Secret | Coach AI |
 | `DATA` | KV namespace | Sincronizzazione e promemoria |
 | `0 * * * *` | Cron Trigger | Promemoria |
+| `* 5-21 * * *` | Cron Trigger, facoltativo | Coach sempre pronto, anche ad app chiusa |
 | `ORIGIN` | Testo, facoltativo | Una tua copia dell'app su un altro indirizzo |
 | `MODEL` | Testo, facoltativo | Usare un altro modello NVIDIA |
 
@@ -167,7 +170,7 @@ L'avviso arriva solo se sei indietro con la settimana: da mercoledì in poi e al
 ## Dati e privacy
 
 - Allenamenti e impostazioni restano nel browser del dispositivo. Se colleghi il Worker con l'archivio KV, allenamenti e record vengono salvati anche nel tuo account Cloudflare, insieme all'iscrizione alle notifiche se attivi i promemoria.
-- Quando scrivi al coach, a NVIDIA arrivano il messaggio e gli ultimi della chat, con un riassunto degli allenamenti recenti senza date, i record e i muscoli a riposo. Non scrivere dati personali.
+- Quando scrivi al coach, a NVIDIA arrivano il messaggio e gli ultimi della chat, con un riassunto degli allenamenti recenti senza date, i record e i muscoli a riposo. Non scrivere dati personali. La richiesta che tiene sveglio il modello contiene solo la parola «ok».
 - Indirizzo e password del Worker restano sul dispositivo e non entrano nel backup.
 - In **Dati** trovi **Esporta backup** e **Ripristina backup**. Se cancelli i dati del browser senza un backup o la sincronizzazione, i progressi si perdono.
 

@@ -4,6 +4,7 @@
 //   NVIDIA_KEY    la chiave di build.nvidia.com
 //   APP_PASSWORD  una password lunga scelta da te (la stessa che scrivi in DOT)
 // Per i promemoria serve anche un Cron Trigger che parte ogni ora: 0 * * * *
+// Per tenere sempre sveglio il modello, anche ad app chiusa, un secondo Cron Trigger: * 5-21 * * * (orari UTC).
 // Facoltative: MODEL (un altro modello), ORIGIN (un altro indirizzo dell'app).
 
 const MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
@@ -195,9 +196,28 @@ function system(ctx) {
   ].join('\n');
 }
 
+/* richiesta a NVIDIA; ms: quanto aspettare */
+const nvidia = (env, body, ms) => fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+  method: 'POST',
+  headers: { 'Authorization': 'Bearer ' + env.NVIDIA_KEY, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ model: env.MODEL || MODEL, ...body }),
+  signal: AbortSignal.timeout(ms)
+});
+
+/* tiene sveglio il modello con la richiesta piu' piccola possibile: una parola, nessun dato */
+async function wake(env) {
+  if (!env.NVIDIA_KEY) return [500, { error: 'secret' }];
+  const start = Date.now();
+  try {
+    const res = await nvidia(env, { messages: [{ role: 'user', content: 'ok' }], max_tokens: 1 }, 120000);
+    await res.body?.cancel();
+    return res.ok ? [200, { ms: Date.now() - start }] : [res.status === 429 ? 429 : 502, { error: 'nvidia', status: res.status }];
+  } catch { return [504, { error: 'lento' }]; }
+}
+
 export default {
-  /* il Cron Trigger passa di qui */
-  async scheduled(event, env, ctx) { ctx.waitUntil(remind(env, event.scheduledTime)); },
+  /* i Cron Trigger passano di qui: quello di ogni minuto sveglia il modello, quello di ogni ora manda i promemoria */
+  async scheduled(event, env, ctx) { ctx.waitUntil(event.cron.startsWith('*') ? wake(env) : remind(env, event.scheduledTime)); },
 
   async fetch(request, env) {
     const cors = {
@@ -237,6 +257,7 @@ export default {
       body = JSON.parse(raw);
     } catch { return reply(400, { error: 'richiesta' }); }
     if (body?.push) return reply(...await pushApi(env, body.push));
+    if (body?.wake) return reply(...await wake(env));
     if (!env.NVIDIA_KEY) return reply(500, { error: 'secret' });
     const messages = (Array.isArray(body?.messages) ? body.messages : []).slice(-8)
       .filter(m => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string')
@@ -245,17 +266,11 @@ export default {
 
     let res;
     try {
-      res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + env.NVIDIA_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: env.MODEL || MODEL,
-          messages: [{ role: 'system', content: system(body.context || {}) }, ...messages],
-          temperature: 0.4,
-          max_tokens: 4000
-        }),
-        signal: AbortSignal.timeout(60000)
-      });
+      res = await nvidia(env, {
+        messages: [{ role: 'system', content: system(body.context || {}) }, ...messages],
+        temperature: 0.4,
+        max_tokens: 4000
+      }, 120000);
     } catch { return reply(504, { error: 'lento' }); }
     if (!res.ok) return reply(res.status === 429 ? 429 : 502, { error: 'nvidia', status: res.status });
 
